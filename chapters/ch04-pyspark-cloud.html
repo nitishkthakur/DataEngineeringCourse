@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PySpark on AWS — EMR, Configuration &amp; Optimization — Cloud Data Engineering with AWS</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+  <button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+  <div class="sidebar-overlay"></div>
+
+  <nav class="sidebar">
+    <div class="sidebar-header"><a href="../index.html" class="sidebar-logo"><div class="sidebar-logo-icon">DE</div><div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div></a></div>
+    <div class="sidebar-nav">
+      <div class="sidebar-section-label">Course</div>
+      <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+      <div class="sidebar-section-label">Chapters</div>
+      <a href="ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+      <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 &amp; Data Formats</a>
+      <a href="ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute — EC2, EMR &amp; Scaling</a>
+      <a href="ch04-pyspark-cloud.html" class="sidebar-link active"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+      <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse &amp; Dremio</a>
+      <a href="ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking, VPC &amp; Security</a>
+      <a href="ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+      <a href="ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless &amp; Managed Services</a>
+      <a href="ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+      <a href="ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects &amp; Decision Frameworks</a>
+    </div>
+    <div class="sidebar-progress"><div class="sidebar-progress-label">Course progress</div><div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 40%"></div></div></div>
+  </nav>
+
+  <main class="main-content">
+    <div class="content-wrapper">
+
+      <div class="chapter-number">Chapter 4</div>
+      <h1>PySpark on AWS — EMR, Configuration &amp; Optimization</h1>
+
+      <p>In Chapter 3, you learned how to provision compute on AWS — EC2 instances and EMR clusters. Now it is time to put PySpark on those machines. If you have used PySpark on your laptop, you already know the API. The good news is that your PySpark code barely changes when you move to AWS. The bad news is that <em>everything around the code</em> changes — where data lives (S3, not local disk), how your cluster gets permissions (IAM roles, not your laptop credentials), how Spark is configured (YARN, not local mode), and how you monitor and tune performance. This chapter bridges the gap between "PySpark on my laptop" and "PySpark running a production pipeline on AWS."</p>
+
+      <div class="key-concept">
+        <div class="key-concept-title">The Core Insight</div>
+        <p>Your PySpark DataFrame code is portable. Your infrastructure is not. Moving to AWS means rethinking data access patterns, cluster configuration, security, and cost — but the <code>df.filter()</code>, <code>df.join()</code>, and <code>df.groupBy()</code> you already know work exactly the same way.</p>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════ BEGINNER ═══════════════════════════════════════════════ -->
+      <div class="difficulty-section beginner">
+        <span class="difficulty-badge beginner">Beginner</span>
+        <h2>PySpark on Your Laptop vs. PySpark in the Cloud</h2>
+
+        <p>When you run PySpark locally, the Spark driver and executors all run on your machine. You read files from your local filesystem. You have as much memory as your laptop provides. When you run PySpark on AWS, the architecture changes fundamentally:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Aspect</th><th>Local PySpark</th><th>PySpark on AWS (EMR)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Data source</td><td>Local filesystem</td><td>Amazon S3 (s3a://)</td></tr>
+              <tr><td>Driver location</td><td>Your laptop</td><td>EMR master node</td></tr>
+              <tr><td>Executors</td><td>Threads on your machine</td><td>Separate processes on multiple EC2 instances</td></tr>
+              <tr><td>Resource manager</td><td>Spark built-in scheduler</td><td>YARN on EMR</td></tr>
+              <tr><td>Permissions</td><td>Your OS user</td><td>IAM roles attached to EMR</td></tr>
+              <tr><td>Cluster size</td><td>1 machine</td><td>3 to hundreds of machines</td></tr>
+              <tr><td>Cost</td><td>Free (your laptop)</td><td>Pay per hour per instance</td></tr>
+              <tr><td>Shuffle data</td><td>In-memory / local disk</td><td>Over network between EC2 instances</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>How PySpark Reads from S3</h2>
+
+        <p>The key technology that connects Spark to S3 is the <span class="term-ref">s3a filesystem connector</span>. It is part of the Hadoop project and allows any Hadoop-compatible application (including Spark) to read and write files in S3 as if they were on a local disk.</p>
+
+        <div class="term-def" data-term="s3a-filesystem-connector">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">s3a:// Filesystem Connector</div>
+            <p class="term-def-desc">A Hadoop filesystem implementation that enables reading and writing data directly to and from Amazon S3. When you use a path like <code>s3a://my-bucket/data/file.csv</code> in PySpark, the s3a connector translates Spark's file operations into S3 API calls (GET, PUT, LIST, etc.).</p>
+          </div>
+        </div>
+
+        <h3>Configuring the s3a Connector</h3>
+
+        <p>On EMR, the s3a connector is pre-configured and uses the cluster's IAM role for authentication. You do not need to set access keys manually. On a standalone EC2 instance, you may need to configure it:</p>
+
+        <pre><code class="language-python">from pyspark.sql import SparkSession
+
+spark = SparkSession.builder \
+    .appName("S3-Read-Example") \
+    .config("fs.s3a.aws.credentials.provider",
+            "com.amazonaws.auth.InstanceProfileCredentialsProvider") \
+    .config("fs.s3a.endpoint", "s3.us-east-1.amazonaws.com") \
+    .getOrCreate()
+
+# Read a CSV from S3
+df = spark.read.csv("s3a://my-bucket/data/sales.csv",
+                     header=True,
+                     inferSchema=True)
+
+df.show(5)</code></pre>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>On EMR, you can also use the <code>s3://</code> prefix (instead of <code>s3a://</code>). EMR has its own optimized S3 client called <span class="term-ref">EMRFS</span> that handles S3 access with better consistency and performance than the plain s3a connector. In most EMR code, you will see <code>s3://</code> used with EMRFS handling the rest transparently.</p>
+        </div>
+
+        <div class="term-def" data-term="emrfs">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EMRFS (EMR File System)</div>
+            <p class="term-def-desc">Amazon EMR's optimized S3 client that provides better consistency, performance, and integration with AWS services compared to the standard Hadoop s3a connector. When you use <code>s3://</code> paths on EMR, EMRFS handles the S3 API calls, including multipart uploads, retries, and consistent view.</p>
+          </div>
+        </div>
+
+        <h2>Setting Up a Basic EMR Cluster for PySpark</h2>
+
+        <p>Let us walk through creating an EMR cluster specifically configured for PySpark workloads.</p>
+
+        <h3>Step-by-Step: Create a PySpark EMR Cluster</h3>
+
+        <ol>
+          <li><strong>Open the EMR Console</strong> and click "Create cluster," then "Go to advanced options."</li>
+          <li><strong>Select software:</strong> Check "Spark" (Hadoop is automatically included). Optionally add "JupyterHub" if you want interactive notebooks.</li>
+          <li><strong>Choose Spark version:</strong> Use the latest EMR release label (e.g., emr-7.0.0) which includes Spark 3.5+.</li>
+          <li><strong>Configure hardware:</strong>
+            <ul>
+              <li>Master node: 1 x m5.xlarge (4 vCPU, 16 GB)</li>
+              <li>Core nodes: 2 x r5.xlarge (4 vCPU, 32 GB each)</li>
+            </ul>
+          </li>
+          <li><strong>Set the IAM roles:</strong> Let EMR create default roles. The key role is the <span class="term-ref">EC2 instance profile</span> — this is what gives your Spark executors permission to read and write S3.</li>
+          <li><strong>Create the cluster</strong> and wait 5-15 minutes for it to reach "Waiting" status.</li>
+        </ol>
+
+        <div class="term-def" data-term="ec2-instance-profile">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EC2 Instance Profile</div>
+            <p class="term-def-desc">A container for an IAM role that you can attach to an EC2 instance. When EMR launches core and task nodes, it attaches an instance profile to each one. This profile contains the IAM role whose permissions determine what AWS resources (like S3 buckets) the Spark executors on those nodes can access.</p>
+          </div>
+        </div>
+
+        <h2>Running Your First PySpark Job on EMR</h2>
+
+        <p>There are two main ways to run PySpark on EMR: interactively (SSH into the cluster) or as a submitted job (EMR Steps).</p>
+
+        <h3>Method 1: Interactive PySpark Shell</h3>
+
+        <pre><code class="language-bash"># SSH into the EMR master node
+ssh -i ~/Downloads/my-ec2-key.pem hadoop@ec2-54-123-45-67.compute-1.amazonaws.com
+
+# Start the PySpark shell (Spark is pre-installed on EMR)
+pyspark
+
+# In the PySpark shell:
+>>> df = spark.read.csv("s3://my-bucket/data/sales.csv", header=True, inferSchema=True)
+>>> df.printSchema()
+>>> df.groupBy("region").sum("amount").show()</code></pre>
+
+        <h3>Method 2: Submit a Script as an EMR Step</h3>
+
+        <p>First, upload your Python script to S3:</p>
+
+        <pre><code class="language-python"># my_etl_job.py — save this and upload to S3
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col, sum as _sum
+
+spark = SparkSession.builder \
+    .appName("Sales-ETL") \
+    .getOrCreate()
+
+# Read input data from S3
+df = spark.read.csv("s3://my-bucket/data/sales.csv",
+                     header=True,
+                     inferSchema=True)
+
+# Transform: aggregate sales by region
+summary = df.groupBy("region") \
+    .agg(_sum("amount").alias("total_sales"))
+
+# Write output back to S3 as Parquet
+summary.write.mode("overwrite") \
+    .parquet("s3://my-bucket/output/sales_summary/")
+
+print("ETL job completed successfully!")</code></pre>
+
+        <pre><code class="language-bash"># Upload the script to S3
+aws s3 cp my_etl_job.py s3://my-bucket/scripts/
+
+# Submit it as an EMR Step
+aws emr add-steps --cluster-id j-2ABC123DEF456 \
+  --steps Type=Spark,Name="Sales-ETL",ActionOnFailure=CONTINUE,\
+Args=[--deploy-mode,cluster,s3://my-bucket/scripts/my_etl_job.py]
+
+# Check step status
+aws emr list-steps --cluster-id j-2ABC123DEF456</code></pre>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Use <code>--deploy-mode cluster</code> for production jobs. In cluster mode, the Spark driver runs on the EMR cluster itself (on a core node), not on the machine where you submitted the job. This means the job keeps running even if your laptop disconnects. In client mode (the default), the driver runs locally and a network interruption kills the job.</p>
+        </div>
+
+        <h2>Reading a CSV from S3 into a PySpark DataFrame</h2>
+
+        <p>Let us go deeper into the read process, because S3 has quirks you need to understand.</p>
+
+        <pre><code class="language-python">from pyspark.sql import SparkSession
+
+spark = SparkSession.builder \
+    .appName("Read-S3-CSV") \
+    .getOrCreate()
+
+# Basic CSV read from S3
+df = spark.read.csv("s3://my-bucket/data/sales.csv", header=True)
+
+# With schema inference (slower, but convenient for exploration)
+df = spark.read.csv("s3://my-bucket/data/sales.csv",
+                     header=True,
+                     inferSchema=True)
+
+# With explicit schema (faster, more reliable for production)
+from pyspark.sql.types import StructType, StructField, StringType, DoubleType, DateType
+
+schema = StructType([
+    StructField("order_id", StringType(), True),
+    StructField("region", StringType(), True),
+    StructField("amount", DoubleType(), True),
+    StructField("order_date", DateType(), True)
+])
+
+df = spark.read.csv("s3://my-bucket/data/sales.csv",
+                     header=True,
+                     schema=schema)
+
+print(f"Rows: {df.count()}, Partitions: {df.rdd.getNumPartitions()}")
+df.show(5)</code></pre>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>Always define an explicit schema in production. Schema inference requires Spark to scan the entire dataset (or a sample) to determine column types, which costs time and money on S3. An explicit schema skips this step entirely and prevents unexpected type mismatches.</p>
+        </div>
+
+        <h2>Writing a Parquet File Back to S3</h2>
+
+        <p>Parquet is the recommended format for data lake storage on S3. It is columnar, compressed, and preserves schema information.</p>
+
+        <pre><code class="language-python"># Write DataFrame to S3 as Parquet
+df.write.mode("overwrite") \
+    .parquet("s3://my-bucket/output/sales_parquet/")
+
+# Write with partitioning (organize data by a column)
+df.write.mode("overwrite") \
+    .partitionBy("region") \
+    .parquet("s3://my-bucket/output/sales_by_region/")
+
+# This creates a directory structure:
+# s3://my-bucket/output/sales_by_region/region=West/
+# s3://my-bucket/output/sales_by_region/region=East/
+# etc.
+
+# Read it back (partition pruning is automatic)
+df_partitioned = spark.read.parquet("s3://my-bucket/output/sales_by_region/")
+df_west = spark.read.parquet("s3://my-bucket/output/sales_by_region/region=West/")</code></pre>
+
+        <h2>Understanding the EMR Spark Environment</h2>
+
+        <p>When you use EMR, Spark is already installed and configured. Here is what you get out of the box:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Component</th><th>What EMR Provides</th><th>Version (EMR 7.x)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Apache Spark</td><td>Pre-installed and configured for YARN</td><td>3.5.x</td></tr>
+              <tr><td>Hadoop / YARN</td><td>Resource management for Spark executors</td><td>3.3.x</td></tr>
+              <tr><td>Python</td><td>Python 3 with pip</td><td>3.9+</td></tr>
+              <tr><td>EMRFS</td><td>Optimized S3 connector</td><td>Latest</td></tr>
+              <tr><td>Hive Metastore</td><td>Shared metadata catalog</td><td>3.x</td></tr>
+              <tr><td>Ganglia</td><td>Cluster monitoring UI</td><td>3.7.x</td></tr>
+              <tr><td>Livy</td><td>REST API for Spark submission</td><td>0.7+</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>PySpark and IAM Roles: How EMR Gets S3 Permissions</h2>
+
+        <p>This is one of the most confusing parts for newcomers. Your PySpark code reads <code>s3://my-bucket/data/file.csv</code>, but how does Spark authenticate with AWS? The answer depends on where Spark is running:</p>
+
+        <div class="arch-diagram">
+          <pre>
+  How EMR Authenticates S3 Access
+  ================================
+
+  Your Laptop          EMR Master Node           Core/Task Nodes
+  ============          ==============           ================
+  (NOT involved)        |                         |
+                        | 1. EMR Service Role     |
+                        |    (manages cluster)    |
+                        |                         |
+                        | 2. EMR EC2 Instance     | 3. Same Instance Profile
+                        |    Profile (on master)  |    attached to every
+                        |                         |    worker node
+                        |                         |
+                        +------ s3:// calls ------+
+                                 |
+                                 v
+                           Amazon S3
+                        (checks IAM policy)
+
+  Key Point: Spark executors on core/task nodes use the
+  EC2 instance profile's IAM role to access S3.
+  No access keys needed!</pre>
+        </div>
+
+        <p>On EMR, you do <strong>not</strong> hardcode AWS access keys in your Spark code. Instead, the EMR cluster's EC2 instances have an IAM instance profile attached. When Spark reads from S3, the EMRFS client automatically uses the credentials from the instance profile.</p>
+
+        <div class="callout danger">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Danger</div>
+          <p>Never hardcode AWS access keys in your PySpark scripts or store them in configuration files. Always use IAM instance profiles on EMR. Hardcoded keys are a security risk — they can be committed to Git, leaked in logs, or accessed by anyone who can read the script.</p>
+        </div>
+
+        <h2>Jupyter Notebooks on EMR</h2>
+
+        <p>For interactive development, EMR supports Jupyter notebooks in two ways:</p>
+
+        <h3>EMR Notebooks (Managed)</h3>
+        <p>These are fully managed by AWS. You create a notebook in the EMR console, attach it to a running cluster, and start coding. AWS manages the Jupyter server.</p>
+
+        <h3>JupyterHub on EMR</h3>
+        <p>When you select "JupyterHub" as an application during cluster creation, EMR installs JupyterHub on the master node. You access it via the master node's web URL. This gives you more control and supports multiple users.</p>
+
+        <pre><code class="language-bash"># Create an EMR cluster with JupyterHub
+aws emr create-cluster \
+  --name "Jupyter-EMR" \
+  --release-label emr-7.0.0 \
+  --applications Name=Spark Name=JupyterHub \
+  --instance-type r5.xlarge \
+  --instance-count 3 \
+  --ec2-attributes KeyName=my-ec2-key
+
+# Access JupyterHub: find the master node URL in the EMR console
+# under "Connections" tab, or use:
+aws emr describe-cluster --cluster-id j-2ABC123DEF456 \
+  --query 'Cluster.MasterPublicDnsName'</code></pre>
+
+        <h2>Common Pitfalls When Moving PySpark to AWS</h2>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Pitfall</th><th>Symptom</th><th>Fix</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>S3 eventual consistency</td><td>Read-after-write returns stale data</td><td>Use EMRFS consistent view; write and read from the same EMR cluster</td></tr>
+              <tr><td>Missing IAM permissions</td><td>"Access Denied" when reading S3</td><td>Check the EMR_EC2_DefaultRole has s3:GetObject on the bucket</td></tr>
+              <tr><td>Wrong Spark version</td><td>API errors, missing functions</td><td>Check EMR release label — newer EMR versions have newer Spark</td></tr>
+              <tr><td>Small file problem</td><td>Thousands of tiny Parquet files in S3, slow reads</td><td>Use coalesce() before writing; target 128 MB-1 GB files</td></tr>
+              <tr><td>S3 list throttling</td><td>Slow job start when reading partitioned data with many files</td><td>Reduce partition count; use Delta Lake for file listing optimization</td></tr>
+              <tr><td>Local mode confusion</td><td>Spark runs in local mode instead of on the cluster</td><td>Use --deploy-mode cluster; verify YARN in Spark UI</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>S3 provides <strong>read-after-write consistency</strong> for new objects as of December 2020 (this was a major AWS improvement). However, if you overwrite an existing key and immediately try to read it, you may still get the old version briefly. EMRFS consistent view adds a metadata cache to handle this, but adds cost and complexity. For most ETL pipelines writing to new paths each time, this is not an issue.</p>
+        </div>
+
+      </div><!-- end beginner -->
+
+      <!-- ═══════════════════════════════════════════════ INTERMEDIATE ═══════════════════════════════════════════════ -->
+      <div class="difficulty-section intermediate">
+        <span class="difficulty-badge intermediate">Intermediate</span>
+        <h2>Spark Configuration for AWS</h2>
+
+        <p>Spark has hundreds of configuration options, but only a handful matter for most data engineering workloads on AWS. Misconfiguring these is the most common cause of slow jobs, OOM errors, and wasted money.</p>
+
+        <h3>The Big Five Spark Configurations</h3>
+
+        <div class="term-def" data-term="spark-executor-instances">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">spark.executor.instances</div>
+            <p class="term-def-desc">The number of Spark executors to launch. Each executor is a separate JVM process running on a YARN container. More executors = more parallelism, but each executor consumes YARN memory and CPU. Set this based on your cluster size and workload.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="spark-executor-memory">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">spark.executor.memory</div>
+            <p class="term-def-desc">The amount of heap memory allocated to each Spark executor (e.g., "8g" for 8 GB). This is the memory available for caching, shuffle data, and task execution. Do not set this to the full instance memory — YARN and the OS need memory too.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="spark-driver-memory">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">spark.driver.memory</div>
+            <p class="term-def-desc">The amount of heap memory allocated to the Spark driver. The driver coordinates tasks, collects results, and manages broadcast variables. For most ETL jobs, 2-4 GB is sufficient. For large collect() operations or wide DataFrames, increase this.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="spark-sql-shuffle-partitions">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">spark.sql.shuffle.partitions</div>
+            <p class="term-def-desc">The number of partitions used during shuffle operations (joins, aggregations, and repartitioning). Default is 200, which is often too high for small datasets (wastes overhead) and too low for large ones (causes stragglers). Tune this to match your data size and cluster capacity.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="spark-default-parallelism">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">spark.default.parallelism</div>
+            <p class="term-def-desc">The default number of partitions for RDD operations like reduceByKey and join when no partition count is specified. This should roughly match the total number of executor cores in your cluster for optimal parallelism.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="spark-executor-cores">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">spark.executor.cores</div>
+            <p class="term-def-desc">The number of CPU cores allocated to each Spark executor. Each core can run one task concurrently. The sweet spot is 5 cores per executor — this balances parallelism with overhead. Do not allocate all instance cores to a single executor.</p>
+          </div>
+        </div>
+
+        <h3>Setting Configuration on EMR</h3>
+
+        <p>You can set Spark configurations in several ways on EMR:</p>
+
+        <pre><code class="language-bash"># Method 1: spark-submit command-line flags
+spark-submit \
+  --deploy-mode cluster \
+  --executor-memory 8g \
+  --executor-cores 5 \
+  --num-executors 10 \
+  --conf spark.sql.shuffle.partitions=100 \
+  s3://my-bucket/scripts/my_job.py</code></pre>
+
+        <pre><code class="language-python"># Method 2: In your Python script
+from pyspark.sql import SparkSession
+
+spark = SparkSession.builder \
+    .appName("Configured-Job") \
+    .config("spark.executor.memory", "8g") \
+    .config("spark.executor.cores", "5") \
+    .config("spark.sql.shuffle.partitions", "100") \
+    .config("spark.default.parallelism", "100") \
+    .getOrCreate()</code></pre>
+
+        <pre><code class="language-yaml"># Method 3: EMR configuration classification (best for cluster-wide defaults)
+# Pass this when creating the cluster
+[
+  {
+    "Classification": "spark-defaults",
+    "Properties": {
+      "spark.executor.memory": "8g",
+      "spark.executor.cores": "5",
+      "spark.sql.shuffle.partitions": "100",
+      "spark.default.parallelism": "100",
+      "spark.driver.memory": "4g"
+    }
+  }
+]</code></pre>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Use EMR configuration classifications for cluster-wide defaults (settings that apply to all jobs). Use spark-submit flags or in-code configuration for job-specific overrides. The precedence is: in-code > spark-submit flags > EMR spark-defaults > Spark built-in defaults.</p>
+        </div>
+
+        <h2>EMR Configuration Classifications</h2>
+
+        <p>EMR lets you customize not just Spark but the entire software stack using <span class="term-ref">configuration classifications</span>.</p>
+
+        <div class="term-def" data-term="emr-configuration-classification">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EMR Configuration Classification</div>
+            <p class="term-def-desc">A named category of configuration settings in EMR (like spark-defaults, yarn-site, hive-site). When you create a cluster, you provide a JSON list of classifications and their properties, and EMR applies those settings across the cluster. This is how you tune Spark, YARN, Hive, and other services at cluster creation time.</p>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Classification</th><th>What It Configures</th><th>Common Settings</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>spark-defaults</td><td>Spark core settings</td><td>executor memory, shuffle partitions, serializer</td></tr>
+              <tr><td>yarn-site</td><td>YARN resource manager</td><td>yarn.nodemanager.resource.memory-mb, scheduler config</td></tr>
+              <tr><td>hive-site</td><td>Hive metastore and settings</td><td>metastore URL, warehouse directory</td></tr>
+              <tr><td>core-site</td><td>Hadoop core (including S3 settings)</td><td>fs.s3a settings, I/O buffers</td></tr>
+              <tr><td>hdfs-site</td><td>HDFS configuration</td><td>replication factor, block size</td></tr>
+              <tr><td>emrfs-site</td><td>EMRFS S3 connector</td><td>consistent view, retry settings</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Dynamic Allocation: Auto-Scaling Executors</h2>
+
+        <p><span class="term-ref">Dynamic allocation</span> allows Spark to request more executors when there is pending work and release them when they are idle. This saves money by not paying for executors that have nothing to do.</p>
+
+        <div class="term-def" data-term="dynamic-allocation">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Dynamic Allocation</div>
+            <p class="term-def-desc">A Spark feature that automatically adjusts the number of executors based on workload. Spark requests new executors from YARN when there are pending tasks and releases executors that have been idle for a configurable timeout. This reduces costs by not holding resources you do not need.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-python"># Enable dynamic allocation in your Spark session
+spark = SparkSession.builder \
+    .appName("Dynamic-Allocation") \
+    .config("spark.dynamicAllocation.enabled", "true") \
+    .config("spark.dynamicAllocation.minExecutors", "2") \
+    .config("spark.dynamicAllocation.maxExecutors", "20") \
+    .config("spark.dynamicAllocation.initialExecutors", "4") \
+    .config("spark.dynamicAllocation.executorIdleTimeout", "60s") \
+    .config("spark.shuffle.service.enabled", "true") \
+    .getOrCreate()</code></pre>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>On EMR, dynamic allocation is enabled by default. You should tune the min/max executors to match your workload. Set <code>minExecutors</code> to the minimum you need during quiet periods (often 1-2), and <code>maxExecutors</code> to the most your cluster can support. The shuffle service must be enabled for dynamic allocation to work properly when executors are removed mid-job.</p>
+        </div>
+
+        <h2>Shuffle Optimization</h2>
+
+        <p>Shuffles — the process of redistributing data across partitions during joins, aggregations, and repartitioning — are often the bottleneck in Spark jobs on AWS. When data is shuffled, it is written to local disk on the sender, transferred over the network, and read from disk on the receiver. On EMR, this network transfer happens between EC2 instances.</p>
+
+        <h3>Tuning spark.sql.shuffle.partitions</h3>
+
+        <pre><code class="language-python"># Rule of thumb for shuffle partitions:
+# Total executor cores * 2 to 3
+# Example: 10 executors * 5 cores = 50 cores -> 100-150 shuffle partitions
+
+# For small datasets (< 1 GB after shuffle)
+spark.conf.set("spark.sql.shuffle.partitions", "50")
+
+# For medium datasets (1-100 GB after shuffle)
+spark.conf.set("spark.sql.shuffle.partitions", "200")
+
+# For large datasets (100+ GB after shuffle)
+spark.conf.set("spark.sql.shuffle.partitions", "400")
+
+# You can also set it per operation:
+df_large.join(df_other, "id") \
+    .hint("repartition", 400) \  # use 400 partitions for this join
+    .write.parquet("s3://my-bucket/output/")</code></pre>
+
+        <h3>Handling Data Skew</h3>
+
+        <p>Data skew occurs when one partition is much larger than others — for example, a "null" region in your data contains 90% of the rows. One executor gets stuck processing that giant partition while all others finish early.</p>
+
+        <pre><code class="language-python"># Detect data skew: check partition sizes
+from pyspark.sql.functions import spark_partition_id, count
+
+df.withColumn("partition_id", spark_partition_id()) \
+    .groupBy("partition_id") \
+    .agg(count("*").alias("cnt")) \
+    .orderBy("cnt", ascending=False) \
+    .show(20)
+
+# Fix skew: salting technique
+from pyspark.sql.functions import lit, rand, floor, concat, col
+
+# Add a random salt (0-9) to the skewed key, splitting the large partition
+salt_range = 10
+df_salted = df.withColumn("salted_key",
+    concat(col("skewed_column"), lit("_"), floor(rand() * salt_range)))
+
+# Join on salted key, then drop the salt
+result = df_salted.join(df_other, "salted_key")
+result = result.drop("salted_key")
+
+# Alternative: use Spark 3.x AQE (Adaptive Query Execution) which handles skew automatically
+spark.conf.set("spark.sql.adaptive.enabled", "true")
+spark.conf.set("spark.sql.adaptive.skewJoin.enabled", "true")</code></pre>
+
+        <h2>S3 Committers: The Hidden Complexity of Writing to S3</h2>
+
+        <p>Writing data to S3 from Spark seems simple — <code>df.write.parquet("s3://...")</code> — but under the hood there is a critical challenge: S3 does not support atomic directory renames. Hadoop's traditional output committer relies on renaming temporary files to their final location, and this operation is not atomic on S3. This can lead to <strong>partial output</strong> on job failure — your output directory has some files from the failed attempt mixed with files from a retry.</p>
+
+        <div class="term-def" data-term="s3-committer">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">S3 Committer</div>
+            <p class="term-def-desc">A Hadoop output committer designed to correctly write files to S3 despite S3's lack of atomic rename support. The committer determines how temporary task output becomes visible as final output. Using the wrong committer can result in data loss or corruption when jobs fail or are retried.</p>
+          </div>
+        </div>
+
+        <h3>Committer Types on EMR</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Committer</th><th>How It Works</th><th>Use On EMR</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>FileOutputCommitter (default in Hadoop)</td><td>Renames temp files to final location — not atomic on S3</td><td>Avoid — can lose data on failures</td></tr>
+              <tr><td>EMRFS S3-Optimized Committer</td><td>Uses multipart upload with markers — atomic at the file level</td><td>Default on EMR for Parquet — use this</td></tr>
+              <tr><td>Magic Committer</td><td>Writes directly to final S3 location using "magic" zero-byte markers</td><td>Available on EMR for ORC and other formats</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>On EMR, the S3-Optimized Committer is enabled by default for Parquet writes. Do not change it. If you are writing ORC files, ensure the Magic Committer is configured. If you are running Spark on a non-EMR cluster (raw EC2 or another platform), you must explicitly configure a proper S3 committer or risk data loss.</p>
+        </div>
+
+        <h2>Partitioning Output Data: repartition(), coalesce(), partitionBy()</h2>
+
+        <p>These three operations all affect how data is divided, but they do very different things. Understanding the difference is essential for writing efficient S3 output.</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Operation</th><th>What It Does</th><th>Shuffle?</th><th>When to Use</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>repartition(n)</td><td>Redistributes data into exactly n partitions</td><td>Yes (full shuffle)</td><td>Increasing parallelism; evenly distributing skewed data</td></tr>
+              <tr><td>coalesce(n)</td><td>Reduces partitions to n (never increases)</td><td>No (minimally)</td><td>Reducing partitions before writing to S3 (fewer, larger files)</td></tr>
+              <tr><td>partitionBy("col")</td><td>Writes data into directory structure by column value</td><td>No (organizes output)</td><td>Organizing S3 data for partition pruning reads</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code class="language-python"># Problem: You have 200 small partitions writing to S3
+# This creates 200 tiny Parquet files — terrible for read performance
+
+df = spark.read.parquet("s3://my-bucket/large-dataset/")
+print(f"Input partitions: {df.rdd.getNumPartitions()}")  # 200
+
+# Fix 1: Use coalesce to reduce to 10 larger files before writing
+df_processed = df.filter(col("status") == "active") \
+    .groupBy("region").sum("amount")
+df_processed.coalesce(10) \
+    .write.mode("overwrite") \
+    .parquet("s3://my-bucket/output/summary/")
+
+# Fix 2: Use partitionBy for partitioned output (good for query pruning)
+df.write.mode("overwrite") \
+    .partitionBy("year", "month") \
+    .parquet("s3://my-bucket/output/sales_partitioned/")
+
+# Creates: s3://my-bucket/output/sales_partitioned/year=2024/month=01/
+#          s3://my-bucket/output/sales_partitioned/year=2024/month=02/
+
+# Fix 3: Combine coalesce + partitionBy for best results
+df.coalesce(50) \  # 50 partitions per partition column value
+    .write.mode("overwrite") \
+    .partitionBy("region") \
+    .parquet("s3://my-bucket/output/by_region/")</code></pre>
+
+        <h2>Reading Partitioned Data from S3 Efficiently</h2>
+
+        <p>When data is stored with partitionBy, Spark can perform <span class="term-ref">partition pruning</span> — reading only the relevant partitions instead of scanning the entire dataset.</p>
+
+        <div class="term-def" data-term="partition-pruning">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Partition Pruning</div>
+            <p class="term-def-desc">An optimization where Spark skips reading partitions that cannot contain data matching your filter condition. If your data is partitioned by year and month, and you filter for year=2024, Spark reads only the year=2024 directories instead of all years. This can reduce data scanned by 10x or more.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-python"># Read partitioned data — Spark discovers partitions automatically
+df = spark.read.parquet("s3://my-bucket/output/sales_partitioned/")
+
+# Filter on partition column — partition pruning kicks in
+# Spark will ONLY read year=2024 directories
+df_2024 = df.filter(col("year") == 2024)
+
+# Check the physical plan to verify pruning
+df_2024.explain(True)
+# Look for "PushedFilters: [IsNotNull(year), EqualTo(year,2024)]"
+# and "PartitionFilters: [IsNotNull(year), EqualTo(year,2024)]"</code></pre>
+
+        <h2>PySpark with Delta Lake on EMR</h2>
+
+        <p><span class="term-ref">Delta Lake</span> adds ACID transactions, schema enforcement, and time travel to your S3 data lake. It works seamlessly with PySpark on EMR.</p>
+
+        <div class="term-def" data-term="delta-lake">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Delta Lake</div>
+            <p class="term-def-desc">An open-source storage layer that brings ACID transactions, schema enforcement, and time travel to data lakes. Built on top of Parquet, it adds a transaction log (_delta_log/) that tracks every change to the table. This solves the "small file problem," enables concurrent reads and writes, and provides rollback capability.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-python"># Delta Lake is available on EMR (enable it via configuration)
+from pyspark.sql import SparkSession
+
+spark = SparkSession.builder \
+    .appName("Delta-Lake-Example") \
+    .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension") \
+    .config("spark.sql.catalog.spark_catalog",
+            "org.apache.spark.sql.delta.catalog.DeltaCatalog") \
+    .getOrCreate()
+
+# Write data as Delta
+df.write.format("delta") \
+    .mode("overwrite") \
+    .save("s3://my-bucket/delta/sales/")
+
+# Read Delta data
+df_delta = spark.read.format("delta").load("s3://my-bucket/delta/sales/")
+
+# Time travel: read a specific version
+df_v5 = spark.read.format("delta") \
+    .option("versionAsOf", 5) \
+    .load("s3://my-bucket/delta/sales/")
+
+# Upsert (merge) data into Delta table
+from delta.tables import DeltaTable
+delta_table = DeltaTable.forPath(spark, "s3://my-bucket/delta/sales/")
+
+delta_table.alias("target").merge(
+    df_updates.alias("source"),
+    "target.id = source.id"
+).whenMatchedUpdateAll() \
+ .whenNotMatchedInsertAll() \
+ .execute()</code></pre>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>On EMR 6.9+, Delta Lake is pre-installed. For older EMR versions, add the Delta Lake package via bootstrap action or the <code>--packages</code> flag: <code>spark-submit --packages io.delta:delta-core_2.12:3.0.0 my_script.py</code>. Always check your EMR release notes for the bundled Delta version.</p>
+        </div>
+
+        <h2>Using boto3 Alongside PySpark</h2>
+
+        <p>Sometimes you need to interact with S3 outside of Spark — listing objects, checking if a file exists, or moving files. The <span class="term-ref">boto3</span> library is AWS's official Python SDK and works perfectly alongside PySpark.</p>
+
+        <div class="term-def" data-term="boto3">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">boto3</div>
+            <p class="term-def-desc">The AWS SDK for Python. It provides a Python API for interacting with AWS services like S3, DynamoDB, SQS, and hundreds more. On EMR, boto3 uses the instance profile credentials automatically — no configuration needed.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-python">import boto3
+
+# Initialize S3 client (uses EMR instance profile credentials automatically)
+s3 = boto3.client("s3")
+
+# List objects in a bucket
+response = s3.list_objects_v2(Bucket="my-bucket", Prefix="data/input/")
+for obj in response.get("Contents", []):
+    print(f"  {obj['Key']}  ({obj['Size']} bytes)")
+
+# Check if a file exists
+try:
+    s3.head_object(Bucket="my-bucket", Key="data/input/sales.csv")
+    print("File exists!")
+except s3.exceptions.ClientError:
+    print("File does not exist")
+
+# Copy a file
+s3.copy_object(
+    Bucket="my-bucket",
+    Key="data/archive/sales_2024.csv",
+    CopySource={"Bucket": "my-bucket", "Key": "data/input/sales.csv"}
+)
+
+# Delete old files (cleanup after processing)
+s3.delete_object(Bucket="my-bucket", Key="data/input/sales.csv")</code></pre>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>Do not use boto3 to read or write large data files. Use PySpark's built-in readers and writers instead. boto3 reads data into the driver's memory, which will crash for files larger than a few GB. PySpark distributes the read across all executors and processes data in chunks.</p>
+        </div>
+
+        <h2>Monitoring: Spark UI on EMR</h2>
+
+        <p>The <span class="term-ref">Spark UI</span> is your primary tool for understanding what your Spark application is doing — how many tasks are running, how long each stage takes, how much memory is used, and where bottlenecks are.</p>
+
+        <div class="term-def" data-term="spark-ui">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Spark UI</div>
+            <p class="term-def-desc">A web interface built into Spark that shows real-time and historical information about running and completed Spark applications. It includes tabs for Jobs, Stages, Tasks, Storage, Environment, and Executors. Access it on EMR via the master node's port 18080 (history server) or port 4040 (active application).</p>
+          </div>
+        </div>
+
+        <h3>Accessing the Spark UI on EMR</h3>
+
+        <pre><code class="language-bash"># Option 1: SSH port forwarding (most common)
+ssh -i ~/Downloads/my-ec2-key.pem \
+  -L 18080:localhost:18080 \
+  hadoop@ec2-54-123-45-67.compute-1.amazonaws.com
+
+# Then open http://localhost:18080 in your browser
+
+# Option 2: For an active Spark application, forward port 4040
+ssh -i ~/Downloads/my-ec2-key.pem \
+  -L 4040:localhost:4040 \
+  hadoop@ec2-54-123-45-67.compute-1.amazonaws.com
+
+# Then open http://localhost:4040 in your browser</code></pre>
+
+        <h3>What to Look For in the Spark UI</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Tab</th><th>What to Check</th><th>Red Flags</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Jobs</td><td>Overall job timeline, which jobs are slow</td><td>One job taking 90% of total time</td></tr>
+              <tr><td>Stages</td><td>Shuffle read/write sizes, task count</td><td>One stage with massive shuffle, huge variance in task duration</td></tr>
+              <tr><td>Tasks</td><td>Individual task duration, data size per task</td><td>One task running 100x longer than others (data skew)</td></tr>
+              <tr><td>Executors</td><td>Memory used, task count per executor</td><td>One executor doing all the work; memory nearly full</td></tr>
+              <tr><td>Storage</td><td>Cached DataFrames, memory vs disk</td><td>Data spilled to disk (memory too small)</td></tr>
+              <tr><td>SQL</td><td>Physical plan, join strategies</td><td>Broadcast joins failing, SortMergeJoin on tiny table</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>CloudWatch Metrics for EMR</h3>
+
+        <p>Beyond the Spark UI, AWS provides CloudWatch metrics for monitoring EMR at the cluster level:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Metric</th><th>What It Tells You</th><th>When to Act</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>MemoryAvailableMB</td><td>YARN memory available across cluster</td><td>If consistently low, add core nodes or reduce executor memory</td></tr>
+              <tr><td>MemoryTotalMB</td><td>Total YARN memory in cluster</td><td>Compare with MemoryAvailableMB to see utilization</td></tr>
+              <tr><td>VcoresAvailable</td><td>Available YARN CPU cores</td><td>Low values mean cluster is saturated</td></tr>
+              <tr><td>AppsRunning</td><td>Number of YARN applications running</td><td>Unexpected spike could indicate runaway jobs</td></tr>
+              <tr><td>AppsPending</td><td>Applications waiting for resources</td><td>Non-zero means cluster is undersized</td></tr>
+              <tr><td>HDFSUtilization</td><td>Percentage of HDFS space used</td><td>Above 80% means you need more core nodes or EBS</td></tr>
+              <tr><td>IsIdle</td><td>Whether the cluster has active YARN apps</td><td>Consistent idle means you can downsize or terminate</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div><!-- end intermediate -->
+
+      <!-- ═══════════════════════════════════════════════ ADVANCED ═══════════════════════════════════════════════ -->
+      <div class="difficulty-section advanced">
+        <span class="difficulty-badge advanced">Advanced</span>
+        <h2>Spark Performance Tuning Deep Dive</h2>
+
+        <h3>Memory Management: Execution vs. Storage</h3>
+
+        <p>Spark divides executor memory into three regions. Understanding this helps you tune for your specific workload:</p>
+
+        <div class="arch-diagram">
+          <pre>
+  Spark Executor Memory Layout
+  =============================
+
+  +-----------------------------------------------+
+  |              Total Executor Memory             |
+  |            (spark.executor.memory)             |
+  |                                                |
+  |  +-------------------+  +-------------------+  |
+  |  |  Reserved Memory  |  |  User Memory      |  |
+  |  |  (~300 MB fixed)  |  |  (1 - fraction)   |  |
+  |  +-------------------+  +-------------------+  |
+  |                                                |
+  |  +------------------------------------------+ |
+  |  |       Unified Memory (spark.memory       | |
+  |  |         .fraction = 0.6 default)          | |
+  |  |                                          | |
+  |  |  +----------------+  +----------------+  | |
+  |  |  | Execution      |  | Storage        |  | |
+  |  |  | Memory         |  | Memory         |  | |
+  |  |  | (shuffles,     |  | (cached data,  |  | |
+  |  |  |  joins, sorts) |  |  broadcast)    |  | |
+  |  |  +----------------+  +----------------+  | |
+  |  |       (can borrow from each other)       | |
+  |  +------------------------------------------+ |
+  +-----------------------------------------------+</pre>
+        </div>
+
+        <pre><code class="language-python"># Tuning memory for different workload types
+
+# Workload 1: Heavy shuffles (large joins, aggregations)
+# Give more memory to execution
+spark = SparkSession.builder \
+    .config("spark.memory.fraction", "0.75") \
+    .config("spark.memory.storageFraction", "0.3") \
+    .getOrCreate()
+
+# Workload 2: Heavy caching (iterative algorithms, ML)
+# Give more memory to storage
+spark = SparkSession.builder \
+    .config("spark.memory.fraction", "0.75") \
+    .config("spark.memory.storageFraction", "0.6") \
+    .getOrCreate()
+
+# Workload 3: Pure ETL (no caching, mostly shuffles)
+# Minimize storage, maximize execution
+spark = SparkSession.builder \
+    .config("spark.memory.fraction", "0.8") \
+    .config("spark.memory.storageFraction", "0.2") \
+    .getOrCreate()</code></pre>
+
+        <h3>Serialization: Kryo vs Java</h3>
+
+        <p>Spark serializes objects when transferring data over the network (shuffles, broadcast variables) and when spilling to disk. The default Java serializer is safe but slow. <span class="term-ref">Kryo serialization</span> is 10x faster and produces smaller serialized objects.</p>
+
+        <div class="term-def" data-term="kryo-serialization">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Kryo Serialization</div>
+            <p class="term-def-desc">A fast and efficient object serialization framework for Java/Scala. Compared to Java's default serialization, Kryo is roughly 10x faster and produces serialized data that is significantly smaller. Enable it with <code>spark.serializer=org.apache.spark.serializer.KryoSerializer</code>. It does not support all Java objects but works with all common Spark data types.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-python"># Enable Kryo serialization
+spark = SparkSession.builder \
+    .config("spark.serializer",
+            "org.apache.spark.serializer.KryoSerializer") \
+    .config("spark.kryo.registrationRequired", "false") \
+    .getOrCreate()
+
+# For maximum performance, register your classes
+# (tells Kryo the exact types, avoiding class name overhead)
+# spark.kryo.classesToRegister=org.example.MyClass1,org.example.MyClass2</code></pre>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Always enable Kryo serialization on production EMR clusters. It is a one-line config change that provides significant performance improvement for shuffles and broadcasts. The only time Java serialization is needed is when your data contains objects that Kryo cannot handle (rare in data engineering).</p>
+        </div>
+
+        <h3>Broadcast Joins and Map-Side Joins</h3>
+
+        <p>When joining a large table with a small table (under ~10 GB by default), Spark can <span class="term-ref">broadcast</span> the small table to all executors, avoiding a costly shuffle.</p>
+
+        <div class="term-def" data-term="broadcast-join">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Broadcast Join</div>
+            <p class="term-def-desc">A join optimization where the smaller table is sent (broadcast) to all executors, and each executor performs the join locally without shuffling data across the network. This is dramatically faster than a SortMergeJoin for large-small table joins. Spark auto-broadcasts tables under 10 MB by default (configurable via spark.sql.autoBroadcastJoinThreshold).</p>
+          </div>
+        </div>
+
+        <pre><code class="language-python"># Automatic broadcast (Spark decides based on table size)
+df_large = spark.read.parquet("s3://my-bucket/fact-table/")  # 500 GB
+df_small = spark.read.parquet("s3://my-bucket/dim-table/")   # 50 MB
+result = df_large.join(df_small, "dim_key")  # auto-broadcasts dim-table
+
+# Explicit broadcast hint (when Spark's estimate is wrong)
+from pyspark.sql.functions import broadcast
+
+result = df_large.join(broadcast(df_small), "dim_key")
+
+# Increase the auto-broadcast threshold (careful with memory)
+spark.conf.set("spark.sql.autoBroadcastJoinThreshold", "1073741824")  # 1 GB
+
+# Broadcast a lookup dictionary (manual approach)
+from pyspark.sql.functions import broadcast
+
+# Create a small lookup table
+lookup = spark.read.csv("s3://my-bucket/lookups/codes.csv",
+                         header=True, inferSchema=True)
+lookup_broadcast = broadcast(lookup)
+
+result = df_large.join(lookup_broadcast, "code")</code></pre>
+
+        <h3>Bucketing vs Partitioning for Large Datasets</h3>
+
+        <p>Both techniques organize data for faster queries, but they solve different problems:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Technique</th><th>How It Works</th><th>Best For</th><th>Limitation</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Partitioning (partitionBy)</td><td>Creates directory per value (like region=West)</td><td>Low-cardinality columns (dates, regions)</td><td>High cardinality = too many small files</td></tr>
+              <tr><td>Bucketing (bucketBy)</td><td>Hashes data into N fixed files</td><td>High-cardinality columns (IDs, keys); avoids shuffles in joins</td><td>Cannot easily change bucket count later</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code class="language-python"># Bucketing: pre-organize data for join optimization
+from pyspark.sql.functions import col
+
+# Write bucketed data — creates 100 files per partition
+df.write.mode("overwrite") \
+    .bucketBy(100, "customer_id") \
+    .sortBy("customer_id") \
+    .saveAsTable("sales_bucketed")
+
+# When you join two bucketed tables on the same key
+# with the same number of buckets, Spark skips the shuffle!
+df_sales = spark.table("sales_bucketed")
+df_customers = spark.table("customers_bucketed")  # also bucketed by customer_id
+
+# This join may be shuffle-free if bucket counts match
+result = df_sales.join(df_customers, "customer_id")</code></pre>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>Use bucketing when you repeatedly join the same two large tables. The upfront cost of writing bucketed data pays off over many shuffle-free joins. For one-time or ad-hoc queries, partitioning is simpler and more flexible.</p>
+        </div>
+
+        <h3>Understanding the Catalyst Optimizer</h3>
+
+        <p>Spark's <span class="term-ref">Catalyst optimizer</span> is the engine that converts your DataFrame operations into an efficient physical execution plan. Understanding it helps you write better queries and debug slow ones.</p>
+
+        <div class="term-def" data-term="catalyst-optimizer">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Catalyst Optimizer</div>
+            <p class="term-def-desc">Spark SQL's query optimization framework that transforms a logical plan (what you wrote) into a physical plan (what actually runs). It applies rule-based optimizations (predicate pushdown, constant folding, column pruning) and cost-based optimizations (join reordering, join strategy selection). Use <code>df.explain(True)</code> to see the optimized plan.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-python"># View the optimized query plan
+df = spark.read.parquet("s3://my-bucket/sales/")
+result = df.filter(col("year") == 2024) \
+    .select("region", "amount") \
+    .groupBy("region") \
+    .sum("amount")
+
+# Show all plans (parsed, analyzed, optimized, physical)
+result.explain(True)
+
+# Quick check: just the physical plan
+result.explain()
+# Look for:
+# - "PushedFilters" (good - S3 reads skip irrelevant data)
+# - "BroadcastHashJoin" (good - small table is broadcast)
+# - "SortMergeJoin" (expected for large-large joins)
+# - "Exchange" (shuffle - check if necessary)</code></pre>
+
+        <h2>Cost Optimization for PySpark on AWS</h2>
+
+        <h3>Pattern 1: Spot Instances for Executors</h3>
+
+        <p>Use On-Demand instances for the master and core nodes, and Spot Instances for task nodes. If a Spot node is reclaimed, Spark simply reruns the lost tasks on other nodes.</p>
+
+        <pre><code class="language-bash"># Create EMR cluster with Spot task nodes
+aws emr create-cluster \
+  --name "Spot-Executor-Cluster" \
+  --release-label emr-7.0.0 \
+  --applications Name=Spark \
+  --instance-groups \
+    '[{"InstanceCount":1,"InstanceGroupType":"MASTER","InstanceType":"m5.xlarge","Market":"ON_DEMAND"},
+      {"InstanceCount":3,"InstanceGroupType":"CORE","InstanceType":"r5.xlarge","Market":"ON_DEMAND"},
+      {"InstanceCount":5,"InstanceGroupType":"TASK","InstanceType":"r5.xlarge","Market":"SPOT","BidPrice":"0.15"}]'</code></pre>
+
+        <h3>Pattern 2: Transient Clusters</h3>
+
+        <p>For scheduled batch jobs, spin up a cluster, run the job, and terminate. No idle costs.</p>
+
+        <pre><code class="language-python"># cost_comparison.py
+# Compare transient vs long-running cluster costs
+
+# Scenario: Daily ETL job that runs for 45 minutes
+# Cluster: 1 m5.xlarge master + 5 r5.xlarge core nodes
+
+master_hourly = 0.192   # m5.xlarge
+core_hourly = 0.252      # r5.xlarge
+core_count = 5
+job_duration_hours = 0.75  # 45 minutes
+
+cluster_hourly_rate = master_hourly + (core_hourly * core_count)
+
+# Transient: pay only while running
+transient_daily = cluster_hourly_rate * job_duration_hours
+transient_monthly = transient_daily * 30
+
+# Long-running: pay 24/7
+long_running_daily = cluster_hourly_rate * 24
+long_running_monthly = long_running_daily * 30
+
+# Spot transient: use Spot for core nodes (72% savings)
+spot_core_hourly = core_hourly * 0.28
+spot_cluster_hourly = master_hourly + (spot_core_hourly * core_count)
+spot_transient_daily = spot_cluster_hourly * job_duration_hours
+spot_transient_monthly = spot_transient_daily * 30
+
+print("=== Monthly Cost Comparison ===")
+print(f"Long-running (On-Demand):    ${long_running_monthly:,.2f}")
+print(f"Transient (On-Demand):        ${transient_monthly:,.2f}")
+print(f"Transient (Spot cores):       ${spot_transient_monthly:,.2f}")
+print(f"\nSavings (transient vs long):   ${long_running_monthly - transient_monthly:,.2f}")
+print(f"Savings (Spot vs On-Demand):   ${transient_monthly - spot_transient_monthly:,.2f}")</code></pre>
+
+        <h3>Pattern 3: Savings Plans for Persistent Clusters</h3>
+
+        <p>If you must run a long-running cluster, use <span class="term-ref">Savings Plans</span> to get up to 72% discount in exchange for a 1- or 3-year commitment.</p>
+
+        <div class="term-def" data-term="savings-plans">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Savings Plans</div>
+            <p class="term-def-desc">A flexible pricing model from AWS that offers significant discounts (up to 72%) compared to On-Demand pricing, in exchange for a commitment to use a specific amount of compute (measured in $/hour) for a 1- or 3-year term. Compute Savings Plans apply to any EC2, EMR, or EKS usage regardless of instance family or region.</p>
+          </div>
+        </div>
+
+        <h3>Pattern 4: Right-Sizing Instances</h3>
+
+        <p>Match instance types to your workload profile. Monitor and adjust.</p>
+
+        <pre><code class="language-python"># Decision framework for right-sizing
+
+# Step 1: Check Spark UI for your job's characteristics
+# - Is it memory-bound? (OOM errors, heavy spilling to disk)
+# - Is it CPU-bound? (low memory usage, high CPU, slow transforms)
+# - Is it I/O-bound? (waiting on S3 reads/writes)
+
+# Step 2: Choose instance family based on bottleneck
+# Memory-bound: r5 (more RAM per vCPU)
+# CPU-bound: c5 (more vCPU per dollar)
+# I/O-bound: use columnar formats, larger read sizes, fewer files
+
+# Step 3: Check if you are over-provisioned
+# - If CPU < 40% and memory < 50% for entire job, use smaller instances
+# - If job finishes in 5 minutes on 20 nodes, try 10 nodes
+#   (might take 10 minutes but costs half as much)
+
+# Rule of thumb for Spark executor sizing:
+# - 5 cores per executor (sweet spot for HDFS/S3 throughput)
+# - 2-3 executors per node (on 16-core instance, use 3 executors with 5 cores each)
+# - 8 GB RAM per core for memory-intensive joins
+# - 2-4 GB RAM per core for simple filtering/aggregation</code></pre>
+
+        <h2>Advanced EMR Features</h2>
+
+        <h3>EMRFS Consistent View</h3>
+
+        <p>EMRFS <span class="term-ref">consistent view</span> is an optional feature that provides read-after-write consistency for S3 operations by tracking object metadata in DynamoDB.</p>
+
+        <div class="term-def" data-term="emrfs-consistent-view">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EMRFS Consistent View</div>
+            <p class="term-def-desc">An EMRFS feature that stores S3 object metadata in a DynamoDB table to provide consistent listing and read-after-write semantics. When enabled, EMRFS checks DynamoDB for the latest version of an object before reading from S3. This prevents stale reads in workloads that list, write, and immediately read S3 data.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-bash"># Enable EMRFS consistent view when creating a cluster
+aws emr create-cluster \
+  --name "Consistent-EMR" \
+  --release-label emr-7.0.0 \
+  --applications Name=Spark \
+  --instance-type r5.xlarge \
+  --instance-count 3 \
+  --configurations '[
+    {
+      "Classification": "emrfs-site",
+      "Properties": {
+        "fs.s3.consistent": "true",
+        "fs.s3.consistent.metadata.tableName": "EmrConsistentViewMetadata"
+      }
+    }
+  ]'</code></pre>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>EMRFS consistent view adds cost (DynamoDB read/write operations) and latency (every S3 operation checks DynamoDB). Only enable it when you actually need consistency guarantees — typically when your pipeline writes to S3 and immediately reads the same path. Since S3 now provides read-after-write consistency for new objects, consistent view is less necessary than it used to be.</p>
+        </div>
+
+        <h3>EMR Studio with Managed Notebooks</h3>
+
+        <p>EMR Studio provides a managed Jupyter environment where you can develop and test PySpark code interactively, then convert notebooks into scheduled EMR Steps.</p>
+
+        <pre><code class="language-bash"># Run a notebook as an EMR Step (schedule it for production)
+aws emr start-notebook-execution \
+  --editor-id e-ABC123DEF456 \
+  --relative-path my_etl_notebook.ipynb \
+  --execution-engine '{"Id": "j-2ABC123DEF456"}' \
+  --service-role EMR_Notebooks_DefaultRole</code></pre>
+
+        <h3>Step Concurrency and Parallel Steps</h3>
+
+        <p>By default, EMR runs steps sequentially. With <span class="term-ref">step concurrency</span>, you can run multiple steps in parallel on the same cluster.</p>
+
+        <div class="term-def" data-term="step-concurrency">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Step Concurrency</div>
+            <p class="term-def-desc">An EMR feature that allows multiple steps (Spark jobs) to run simultaneously on the same cluster. This maximizes cluster utilization — instead of one job using 30% of resources while others queue, multiple jobs share the cluster. Enable with the <code>--step-concurrency-level</code> parameter.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-bash"># Create a cluster with step concurrency level of 5
+aws emr create-cluster \
+  --name "Concurrent-Steps" \
+  --release-label emr-7.0.0 \
+  --applications Name=Spark \
+  --instance-type r5.xlarge \
+  --instance-count 5 \
+  --step-concurrency-level 5</code></pre>
+
+        <h2>PySpark on EMR Serverless</h2>
+
+        <p>EMR Serverless eliminates cluster management entirely. You submit a Spark job, and AWS handles the infrastructure. This is ideal for simple, well-defined ETL scripts.</p>
+
+        <pre><code class="language-bash"># Create an EMR Serverless application
+aws emr-serverless create-application \
+  --name "ETL-Serverless" \
+  --type SPARK \
+  --release-label emr-7.0.0
+
+# Submit a PySpark job
+aws emr-serverless start-job-run \
+  --application-id 00abc123def456 \
+  --execution-role-arn arn:aws:iam::123456789012:role/EMRServerlessRole \
+  --job-driver '{
+    "sparkSubmit": {
+      "entryPoint": "s3://my-bucket/scripts/etl_job.py",
+      "sparkSubmitParameters": "\
+        --conf spark.executor.cores=4 \
+        --conf spark.executor.memory=16G \
+        --conf spark.driver.cores=2 \
+        --conf spark.driver.memory=8G \
+        --conf spark.executor.instances=10"
+    }
+  }'</code></pre>
+
+        <h3>EMR Serverless vs. Traditional EMR for PySpark</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Aspect</th><th>EMR Serverless</th><th>Traditional EMR</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Cluster management</td><td>None — AWS handles it</td><td>You manage cluster lifecycle</td></tr>
+              <tr><td>Startup time</td><td>10-60 seconds (after initial warm-up)</td><td>5-15 minutes</td></tr>
+              <tr><td>Pricing</td><td>Per vCPU-second + per GB-second</td><td>Per instance-hour</td></tr>
+              <tr><td>Idle cost</td><td>Zero</td><td>Full cost (unless terminated)</td></tr>
+              <tr><td>Customization</td><td>Limited (custom images only)</td><td>Full (bootstrap, custom AMI)</td></tr>
+              <tr><td>HDFS</td><td>Not available</td><td>Available on core nodes</td></tr>
+              <tr><td>Best for</td><td>Simple ETL, scheduled jobs</td><td>Complex clusters, interactive work, HDFS</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>PySpark on Databricks on AWS: Comparison with EMR</h2>
+
+        <p><span class="term-ref">Databricks</span> is a commercial platform built on top of Apache Spark, created by the original Spark founders. It runs on AWS infrastructure but adds proprietary optimizations.</p>
+
+        <div class="term-def" data-term="databricks">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Databricks</div>
+            <p class="term-def-desc">A commercial data platform built on Apache Spark, created by the original Spark founders at UC Berkeley. It provides managed Spark clusters, collaborative notebooks, the Photon query engine, Unity Catalog for governance, and Delta Lake integration. Databricks runs on AWS infrastructure but adds significant proprietary optimizations and tooling.</p>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>EMR</th><th>Databricks on AWS</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Cost</td><td>Lower (pay for EC2 + small EMR markup)</td><td>Higher (EC2 + Databricks markup ~1.5-2x)</td></tr>
+              <tr><td>Performance</td><td>Good (standard Spark)</td><td>Better (Photon engine for SQL workloads)</td></tr>
+              <tr><td>Notebooks</td><td>EMR Studio (basic)</td><td>Excellent built-in notebooks</td></tr>
+              <tr><td>Delta Lake</td><td>Available, manual setup</td><td>Native, deeply integrated</td></tr>
+              <tr><td>Governance</td><td>Lake Formation + IAM</td><td>Unity Catalog (unified governance)</td></tr>
+              <tr><td>Auto-optimization</td><td>EMR Managed Scaling</td><td>Auto-scaling + auto-optimization</td></tr>
+              <tr><td>Open source</td><td>Partially (Spark, Hadoop)</td><td>Partially (Delta Lake open; Photon closed)</td></tr>
+              <tr><td>Vendor lock-in</td><td>Low (standard Spark code)</td><td>Medium (Photon, Unity Catalog proprietary)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Use EMR if cost is your primary concern and you are comfortable managing Spark infrastructure. Use Databricks if your team values productivity over cost, needs best-in-class notebooks and collaboration, or wants the Photon engine for SQL-heavy workloads. Your PySpark code runs on both platforms with minimal changes.</p>
+        </div>
+
+        <h2>Troubleshooting Common EMR/Spark Issues</h2>
+
+        <h3>Out of Memory (OOM) Errors</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>OOM Location</th><th>Message Pattern</th><th>Fix</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Executor OOM</td><td>"Java heap space" in executor logs</td><td>Increase spark.executor.memory; reduce data per partition; use coalesce</td></tr>
+              <tr><td>Driver OOM</td><td>"Java heap space" in driver logs</td><td>Increase spark.driver.memory; avoid collect() on large DataFrames</td></tr>
+              <tr><td>Container OOM</td><td>"Container killed by YARN for exceeding memory limits"</td><td>Increase spark.yarn.executor.memoryOverhead; the JVM heap + overhead exceeds YARN container limit</td></tr>
+              <tr><td>Shuffle OOM</td><td>"No space left on device" or shuffle fetch failures</td><td>Increase instance store for shuffle; reduce spark.sql.shuffle.partitions; enable compression</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>S3 Throttling</h3>
+
+        <p>S3 has request rate limits. If your Spark job reads or writes thousands of small files per second, you will see throttling errors (HTTP 503 Slow Down).</p>
+
+        <pre><code class="language-python"># Fix S3 throttling
+
+# 1. Reduce the number of files (most effective)
+df.coalesce(50).write.parquet("s3://my-bucket/output/")
+
+# 2. Increase S3 retry settings in EMR configuration
+# Add to core-site classification:
+# "fs.s3a.retry.limit": "20",
+# "fs.s3a.retry.interval": "500ms"
+
+# 3. Use Delta Lake instead of plain Parquet
+# Delta compacts small files automatically via OPTIMIZE
+delta_table.optimize().executeCompaction()
+
+# 4. Use S3 Transfer Acceleration for cross-region reads
+# (set endpoint to accelerate.amazonaws.com)</code></pre>
+
+        <h3>YARN Resource Issues</h3>
+
+        <pre><code class="language-bash"># Check YARN resource availability
+# SSH into the master node and run:
+yarn node -list -showDetails
+
+# Check application resource usage
+yarn application -list
+
+# Common issue: executors requesting more memory than YARN allows
+# Fix: check the YARN maximum container memory
+# In yarn-site.xml: yarn.scheduler.maximum-allocation-mb
+# Ensure spark.executor.memory + spark.yarn.executor.memoryOverhead
+# does not exceed this value
+
+# Memory overhead formula:
+# Total container memory = spark.executor.memory + memoryOverhead
+# memoryOverhead = max(384, spark.executor.memory * 0.1)
+# Example: 8g executor + 800m overhead = 8.8 GB container</code></pre>
+
+        <h2>Building a Reusable PySpark Framework for Cloud Data Pipelines</h2>
+
+        <p>Rather than writing each ETL job from scratch, build a reusable framework that handles the common patterns: S3 I/O, error handling, logging, configuration, and monitoring.</p>
+
+        <pre><code class="language-python"># framework/spark_utils.py — Reusable PySpark framework for AWS
+import logging
+import sys
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col
+
+logger = logging.getLogger("spark_utils")
+
+
+def create_spark_session(app_name: str,
+                         config_overrides: dict = None) -> SparkSession:
+    """Create a Spark session with sensible AWS defaults."""
+    builder = SparkSession.builder.appName(app_name)
+
+    # Default configurations for AWS
+    defaults = {
+        "spark.serializer": "org.apache.spark.serializer.KryoSerializer",
+        "spark.sql.adaptive.enabled": "true",
+        "spark.sql.adaptive.coalescePartitions.enabled": "true",
+        "spark.sql.sources.partitionOverwriteMode": "dynamic",
+        "spark.sql.shuffle.partitions": "200",
+    }
+
+    for key, value in defaults.items():
+        builder = builder.config(key, value)
+
+    # Apply overrides (from job-specific config or environment)
+    if config_overrides:
+        for key, value in config_overrides.items():
+            builder = builder.config(key, value)
+
+    spark = builder.getOrCreate()
+    logger.info(f"Spark session created: {app_name}")
+    return spark
+
+
+def read_s3_data(spark, path: str, fmt: str = "parquet",
+                  schema=None, options: dict = None):
+    """Read data from S3 with error handling."""
+    try:
+        reader = spark.read.format(fmt)
+        if schema:
+            reader = reader.schema(schema)
+        if options:
+            for key, value in options.items():
+                reader = reader.option(key, value)
+        df = reader.load(path)
+        logger.info(f"Read {df.count()} rows from {path}")
+        return df
+    except Exception as e:
+        logger.error(f"Failed to read {path}: {e}")
+        raise
+
+
+def write_s3_data(df, path: str, fmt: str = "parquet",
+                   mode: str = "overwrite",
+                   partition_cols: list = None,
+                   max_files: int = None):
+    """Write data to S3 with optional file size control."""
+    try:
+        writer = df.write.format(fmt).mode(mode)
+        if partition_cols:
+            writer = writer.partitionBy(*partition_cols)
+        if max_files:
+            writer = df.coalesce(max_files).write.format(fmt).mode(mode)
+        writer.save(path)
+        logger.info(f"Wrote data to {path}")
+    except Exception as e:
+        logger.error(f"Failed to write to {path}: {e}")
+        raise
+
+
+# Usage in an ETL job
+if __name__ == "__main__":
+    from framework.spark_utils import (
+        create_spark_session,
+        read_s3_data,
+        write_s3_data
+    )
+
+    spark = create_spark_session(
+        "Daily-Sales-ETL",
+        config_overrides={
+            "spark.sql.shuffle.partitions": "100",
+            "spark.executor.memory": "8g"
+        }
+    )
+
+    # Read
+    sales = read_s3_data(spark, "s3://my-bucket/data/sales/", fmt="parquet")
+    products = read_s3_data(spark, "s3://my-bucket/data/products/", fmt="parquet")
+
+    # Transform
+    result = sales.join(products, "product_id") \
+        .filter(col("year") == 2024) \
+        .groupBy("region", "category") \
+        .sum("amount")
+
+    # Write
+    write_s3_data(result,
+                  "s3://my-bucket/output/sales_summary/",
+                  partition_cols=["region"],
+                  max_files=10)</code></pre>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Keep your framework thin — it should handle S3 I/O, configuration, and error handling, not business logic. Each ETL job should contain only the transformation logic specific to that pipeline. Upload your framework as a Python wheel (.whl) or egg to S3, and reference it in your spark-submit with <code>--py-files s3://my-bucket/framework/spark_utils.whl</code>.</p>
+        </div>
+
+        <div class="decision-framework">
+          <div class="decision-framework-title">Choosing Your PySpark Runtime on AWS</div>
+          <div class="arch-diagram">
+            <pre>
+  START: I need to run PySpark on AWS
+    |
+    +-- How often does this job run?
+    |     |
+    |     +-- Once / Rarely
+    |     |     +-- EMR Serverless (cheapest, no cluster)
+    |     |
+    |     +-- Daily / Scheduled
+    |     |     |
+    |     |     +-- Is the job &lt; 2 hours?
+    |     |     |     +-- EMR transient cluster (best cost)
+    |     |     |     +-- EMR Serverless (if simple enough)
+    |     |     |
+    |     |     +-- Does it need HDFS?
+    |     |           +-- EMR transient cluster
+    |     |
+    |     +-- Continuously / Multiple times per hour
+    |           |
+    |           +-- Already using Kubernetes?
+    |           |     +-- EMR on EKS (share cluster)
+    |           |
+    |           +-- Need best-in-class notebooks?
+    |           |     +-- Databricks
+    |           |
+    |           +-- Cost-sensitive?
+    |                 +-- EMR long-running + Managed Scaling
+    |                 +-- EMR long-running + Spot task nodes
+            </pre>
+          </div>
+        </div>
+
+      </div><!-- end advanced -->
+
+      <!-- ═══════════════════════════════════════════════ RESOURCES ═══════════════════════════════════════════════ -->
+      <div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">How do you set up PySpark on EMR and connect it to S3?</p>
+<p class="qa-answer">Create an EMR cluster with Spark selected as an application. Use the AWS CLI: <code>aws emr create-cluster --name "PySpark-Cluster" --release-label emr-7.0.0 --applications Name=Spark --instance-type r5.xlarge --instance-count 3 --ec2-attributes KeyName=my-key</code>. The cluster takes 5-15 minutes to provision. Once running, EMR pre-configures the S3 connector: you can read files using <code>s3://bucket/path/</code> (EMRFS, the optimized connector) or <code>s3a://bucket/path/</code> (the Hadoop connector). Authentication is handled automatically by the IAM instance profile attached to the cluster's EC2 instances. You do not need to configure access keys. Submit jobs either by SSH-ing into the master node (username <code>hadoop</code>, not <code>ec2-user</code>) and running <code>pyspark</code> interactively, or by uploading your Python script to S3 and submitting it as an EMR Step: <code>aws emr add-steps --cluster-id j-XXX --steps Type=Spark,Name="My-Job",Args=[--deploy-mode,cluster,s3://my-bucket/scripts/job.py]</code>. Always use <code>--deploy-mode cluster</code> for production jobs so the Spark driver runs on the cluster, not on your laptop. If your laptop disconnects in client mode, the job dies. In cluster mode, the job keeps running even after you close your terminal.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How does the S3 connector (s3a/EMRFS) work with Spark and what should you know about its limitations?</p>
+<p class="qa-answer">The s3a connector is a Hadoop filesystem implementation that translates Spark file operations (open, read, list, write) into S3 API calls (GetObject, ListObjectsV2, PutObject). On EMR, the preferred connector is EMRFS, which wraps s3a with optimizations: automatic multipart uploads for large files, retry logic for throttling (HTTP 503 responses), and consistent view (optional, uses DynamoDB to track S3 object metadata). The key limitations to understand: S3 is not a file system. It has no directories (the "/" in key names creates a visual hierarchy but no actual folder structure), no file locking, and no append operations. You cannot add data to an existing object. S3 LIST operations are not instantaneous; listing a bucket with millions of objects takes time. These limitations affect Spark in several ways. First, the "small file problem": thousands of tiny Parquet files in S3 cause slow job startup because Spark must LIST all files and then GET each one. Target 128 MB to 1 GB per file. Second, S3 throttling: at 5,500 GET requests per second per prefix, a job reading thousands of small files can hit this limit, causing HTTP 503 Slow Down errors. Increase retries with <code>fs.s3a.retry.limit=20</code> or reduce file count. Third, write atomicity: S3 does not support atomic directory renames, so the Hadoop FileOutputCommitter can produce corrupt output on job failure. EMR's S3-Optimized Committer solves this for Parquet writes by using multipart upload with markers. Always ensure this committer is active (it is default on EMR for Parquet).</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What are the key Spark configurations to tune for EMR and how do you set them?</p>
+<p class="qa-answer">The five most impactful configurations are: <code>spark.executor.memory</code> (heap memory per executor; set to roughly 75% of instance memory after YARN overhead, e.g., 8g on an r5.xlarge with 32 GB total), <code>spark.executor.cores</code> (5 is the sweet spot for HDFS/S3 throughput per executor), <code>spark.executor.instances</code> (number of executors; calculate as total cluster cores divided by 5 cores per executor), <code>spark.sql.shuffle.partitions</code> (default 200; set to 2-3x total executor cores, e.g., 100-150 for a 10-node cluster), and <code>spark.driver.memory</code> (2-4g for most ETL jobs; increase for large collect() operations). You can set these three ways, in order of precedence: (1) In your PySpark code via <code>spark = SparkSession.builder.config("key", "value").getOrCreate()</code>; (2) On the spark-submit command line via <code>--executor-memory 8g --conf spark.sql.shuffle.partitions=100</code>; (3) In EMR configuration classifications at cluster creation via the <code>--configurations</code> parameter with a JSON list targeting the "spark-defaults" classification. Use EMR configurations for cluster-wide defaults, spark-submit for job-specific overrides, and in-code settings for the highest precedence. Also enable Adaptive Query Execution (AQE) with <code>spark.sql.adaptive.enabled=true</code> and <code>spark.sql.adaptive.coalescePartitions.enabled=true</code> to let Spark dynamically adjust partition counts at runtime based on actual data sizes.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is dynamic allocation and when should you enable it?</p>
+<p class="qa-answer">Dynamic allocation allows Spark to automatically request more executors from YARN when there is pending work and release executors when they have been idle for a configurable timeout. This saves money because you do not pay for executors sitting idle between stages of a job. On EMR, dynamic allocation is enabled by default. The key configurations are: <code>spark.dynamicAllocation.minExecutors</code> (the floor; typically 1-2 for batch jobs), <code>spark.dynamicAllocation.maxExecutors</code> (the ceiling; set to the maximum your cluster can support), <code>spark.dynamicAllocation.initialExecutors</code> (how many to start with; typically 2-4), and <code>spark.dynamicAllocation.executorIdleTimeout</code> (how long an idle executor waits before being released; 60 seconds is common). The shuffle service (<code>spark.shuffle.service.enabled=true</code>) must be enabled for dynamic allocation to work correctly because when an executor is removed mid-job, its shuffle files need to remain accessible to other executors. The shuffle service, running on each NodeManager, provides this. Dynamic allocation is most valuable on long-running EMR clusters where multiple jobs share resources throughout the day. On transient clusters that run a single job and terminate, dynamic allocation provides less benefit because the entire cluster is sized for that one job and then destroyed.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do you optimize shuffle performance for PySpark on EMR?</p>
+<p class="qa-answer">Shuffles, the process of redistributing data across partitions during joins and aggregations, are often the bottleneck. Optimize with four strategies. First, tune <code>spark.sql.shuffle.partitions</code>: the default 200 is too low for large datasets (causes stragglers with oversized partitions) and too high for small ones (causes overhead from too many tiny tasks). Set it to 2-3x your total executor cores (e.g., 100-150 for a 10-node cluster with 5 cores each). Second, handle data skew where one partition is much larger than others. Enable AQE skew join handling: <code>spark.sql.adaptive.skewJoin.enabled=true</code>. Or manually apply salting: add a random suffix (0-9) to the skewed key to split the large partition into 10 smaller ones, then drop the suffix after the join. Third, use broadcast joins for large-small table joins. When joining a 500 GB fact table with a 50 MB dimension table, broadcast the small table to all executors with <code>df_large.join(broadcast(df_small), "key")</code>. This avoids the entire shuffle. Increase the auto-broadcast threshold with <code>spark.sql.autoBroadcastJoinThreshold=1073741824</code> (1 GB) if your dimension tables are larger than the default 10 MB. Fourth, use instance store (local NVMe SSD) for shuffle directories by setting <code>spark.local.dir</code> to the instance store mount point. Instance store provides sub-millisecond I/O latency versus EBS's single-digit millisecond latency, making shuffle reads and writes significantly faster.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What are S3 committers and why do they matter?</p>
+<p class="qa-answer">S3 committers solve the problem that S3 does not support atomic directory renames. In Hadoop's traditional FileOutputCommitter, Spark writes task output to a temporary directory and then renames the temp files to the final output location upon job commit. This rename is atomic on HDFS but not on S3, where "rename" is actually a copy-then-delete operation that can fail partway through, leaving a corrupted mix of new and old files. If a Spark job fails and retries, partial output from the failed attempt can mix with output from the successful retry. EMR provides two solutions. The S3-Optimized Committer (default on EMR for Parquet) uses multipart uploads with zero-byte markers to make file-level commits atomic: a file is either fully visible or not visible at all. The Magic Committer (for ORC and other formats) writes directly to the final S3 location using "magic" markers that the committer resolves atomically at job commit time. Always use the S3-Optimized Committer on EMR for Parquet writes; it is the default and you should not change it. If you are running Spark on raw EC2 (not EMR), you must explicitly configure a proper S3 committer or risk data loss. Set <code>spark.hadoop.mapreduce.outputcommitter.factory.scheme.s3n=org.apache.hadoop.fs.s3native.commit.NativeS3FileSystemCommitterFactory</code> or use the EMRFS committer. The bottom line: on EMR with Parquet, the default committer is safe; on non-EMR Spark, you must configure a committer yourself.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What are the most effective cost optimization strategies for PySpark on AWS?</p>
+<p class="qa-answer">The four highest-impact strategies are transient clusters, Spot Instances, data format optimization, and right-sizing. Transient clusters eliminate idle costs: a 45-minute daily job on a 6-node cluster costs $3.96/day as a transient cluster versus $126.72/day as a long-running cluster, a 32x savings. Create a transient cluster with <code>--auto-terminate</code> and submit steps that auto-terminate the cluster upon completion. Spot Instances for task nodes save 70-90%: use On-Demand for master and core nodes (reliability), and Spot for task nodes (ephemeral processing). Use Instance Fleets with multiple instance types to maximize Spot availability. Data format optimization converts CSV/JSON to Parquet with Zstd compression, reducing S3 storage costs by 60-70% and Athena/Redshift query costs (charged per TB scanned) proportionally. A 500 GB CSV file becomes roughly 50 GB as Parquet with Zstd, cutting storage and query costs by 10x. Right-sizing matches instance types to actual workload: if CloudWatch shows CPUUtilization consistently below 40%, use smaller instances. If memory exceeds 85%, use larger instances. Also set <code>spark.sql.shuffle.partitions</code> appropriately (not the default 200 for every job) to avoid wasting executor cycles on tiny tasks or straggler tasks from too few partitions. Combined, these strategies typically reduce data engineering compute costs by 60-80% compared to a naive approach of long-running On-Demand clusters with default Spark settings.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How does Delta Lake integrate with PySpark on EMR and what advantages does it provide?</p>
+<p class="qa-answer">Delta Lake adds ACID transactions, schema enforcement, time travel, and MERGE/UPSERT support to your S3 data lake, working natively with PySpark on EMR. On EMR 6.9+, Delta Lake is pre-installed. For older EMR versions, add the package via bootstrap action or the <code>--packages io.delta:delta-core_2.12:3.0.0</code> flag on spark-submit. Enable it in your Spark session with <code>spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension</code> and <code>spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog</code>. The key advantages over plain Parquet on S3: (1) ACID transactions prevent partial writes and data corruption when concurrent jobs write to the same S3 path. (2) Schema enforcement rejects writes with mismatched schemas, preventing accidental schema drift. (3) Time travel lets you query previous versions with <code>spark.read.format("delta").option("versionAsOf", 5).load(path)</code>, invaluable for debugging and auditing. (4) MERGE/UPSERT enables incremental updates: <code>delta_table.alias("t").merge(new_data.alias("s"), "t.id = s.id").whenMatchedUpdateAll().whenNotMatchedInsertAll().execute()</code> updates existing records and inserts new ones atomically, impossible with plain Parquet. (5) OPTIMIZE compacts small files into larger ones for better read performance. (6) Z-Ordering co-locates related data in the same files for faster predicate pushdown. For the Silver and Gold layers of a Medallion Architecture, always use Delta Lake (or Iceberg/Hudi) instead of plain Parquet.</p>
+</div>
+
+</div>
+
+      <div class="resources-section">
+        <h2>Top 10 Resources</h2>
+        <div class="resources-grid">
+          <a href="https://aws.amazon.com/emr/features/spark/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">1</div>
+            <div class="resource-card-title">Apache Spark on AWS</div>
+            <div class="resource-card-desc">AWS overview of Spark on EMR including features, use cases, and getting started resources.</div>
+          </a>
+          <a href="https://spark.apache.org/docs/latest/configuration.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">2</div>
+            <div class="resource-card-title">Spark Configuration</div>
+            <div class="resource-card-desc">Official Apache Spark configuration reference — all available properties, defaults, and descriptions.</div>
+          </a>
+          <a href="https://docs.aws.amazon.com/emr/latest/ReleaseGuide/emr-spark-configure.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">3</div>
+            <div class="resource-card-title">EMR Spark Tuning</div>
+            <div class="resource-card-desc">AWS documentation for configuring and tuning Spark on EMR, including memory settings and dynamic allocation.</div>
+          </a>
+          <a href="https://spark.apache.org/docs/latest/tuning.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">4</div>
+            <div class="resource-card-title">Spark Performance Tuning Guide</div>
+            <div class="resource-card-desc">Official Apache Spark tuning guide covering memory management, serialization, and broadcast variables.</div>
+          </a>
+          <a href="https://aws.amazon.com/blogs/big-data/best-practices-for-successfully-managing-memory-for-apache-spark-applications-on-amazon-emr/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">5</div>
+            <div class="resource-card-title">AWS EMR Best Practices for Spark Memory</div>
+            <div class="resource-card-desc">AWS blog post with detailed guidance on memory management for Spark applications on EMR.</div>
+          </a>
+          <a href="https://hadoop.apache.org/docs/stable/hadoop-aws/tools/hadoop-aws/committers.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">6</div>
+            <div class="resource-card-title">S3A Committers</div>
+            <div class="resource-card-desc">Hadoop documentation on S3 committer implementations — essential reading for anyone writing to S3 from Spark.</div>
+          </a>
+          <a href="https://docs.aws.amazon.com/emr/latest/EMR-Serverless-UserGuide/emr-serverless-spark.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">7</div>
+            <div class="resource-card-title">EMR Serverless for Spark</div>
+            <div class="resource-card-desc">AWS documentation for running Spark jobs on EMR Serverless with configuration examples and pricing details.</div>
+          </a>
+          <a href="https://docs.delta.io/latest/delta-intro.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">8</div>
+            <div class="resource-card-title">Delta Lake Documentation</div>
+            <div class="resource-card-desc">Official Delta Lake documentation covering ACID transactions, time travel, merge operations, and optimization.</div>
+          </a>
+          <a href="https://databricks.com/product/aws" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">9</div>
+            <div class="resource-card-title">Databricks on AWS</div>
+            <div class="resource-card-desc">Overview of Databricks platform on AWS including Photon engine, Unity Catalog, and MLflow integration.</div>
+          </a>
+          <a href="https://www.databricks.com/dataaisummit" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">10</div>
+            <div class="resource-card-title">Data+AI Summit Talks</div>
+            <div class="resource-card-desc">Recorded sessions from the annual Spark+AI Summit covering advanced Spark optimization, Delta Lake, and production patterns.</div>
+          </a>
+        </div>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════ NAVIGATION ═══════════════════════════════════════════════ -->
+      <nav class="chapter-nav">
+        <a href="ch03-compute-services.html" class="chapter-nav-prev">
+          <span class="chapter-nav-direction">&larr; Previous</span>
+          <span class="chapter-nav-title">Compute — EC2, EMR &amp; Scaling</span>
+        </a>
+        <a href="ch05-data-lakes-lakehouse.html" class="chapter-nav-next">
+          <span class="chapter-nav-direction">Next &rarr;</span>
+          <span class="chapter-nav-title">Data Lakes, Lakehouse &amp; Dremio</span>
+        </a>
+      </nav>
+
+    </div>
+  </main>
+
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="ch03-compute-services.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="ch05-data-lakes-lakehouse.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+  <script src="../js/navigation.js"></script>
+</body>
+</html>

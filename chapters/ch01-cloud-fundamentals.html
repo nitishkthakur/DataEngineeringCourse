@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud Fundamentals for Data Engineers — Cloud Data Engineering with AWS</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+<button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+<div class="sidebar-overlay"></div>
+<nav class="sidebar">
+  <div class="sidebar-header">
+    <a href="../index.html" class="sidebar-logo">
+      <div class="sidebar-logo-icon">DE</div>
+      <div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div>
+    </a>
+  </div>
+  <div class="sidebar-nav">
+    <div class="sidebar-section-label">Course</div>
+    <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+    <div class="sidebar-section-label">Chapters</div>
+    <a href="ch01-cloud-fundamentals.html" class="sidebar-link active"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+    <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 & Data Formats</a>
+    <a href="ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute — EC2, EMR & Scaling</a>
+    <a href="ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+    <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse & Dremio</a>
+    <a href="ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking, VPC & Security</a>
+    <a href="ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+    <a href="ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless & Managed Services</a>
+    <a href="ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+    <a href="ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects & Decision Frameworks</a>
+  </div>
+  <div class="sidebar-progress">
+    <div class="sidebar-progress-label">Course progress</div>
+    <div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 10%"></div></div>
+  </div>
+</nav>
+<main class="main-content">
+<div class="content-wrapper">
+
+<div class="chapter-number">Chapter 1</div>
+<h1>Cloud Fundamentals for Data Engineers</h1>
+<p class="chapter-subtitle">From laptop to cloud: understanding the infrastructure that powers modern data engineering</p>
+
+<div class="difficulty-section beginner">
+  <span class="difficulty-badge beginner">Beginner</span>
+
+  <h2>What Is "The Cloud"?</h2>
+
+  <p>If you have ever used Gmail, watched a video on Netflix, or stored photos in Google Drive, you have already used the cloud. The cloud is not some magical place in the sky. It is simply <strong>someone else's computers that you rent</strong>. Instead of buying your own servers, installing them in a closet, and paying someone to maintain them, you rent computing power and storage from a provider like Amazon Web Services (AWS).</p>
+
+  <p>Think of it this way: you could buy your own electricity generator, maintain it, buy fuel, and hire an electrician to keep it running. Or you could plug into the power grid and pay only for what you use. The cloud is the computing equivalent of the power grid.</p>
+
+  <div class="term-def" data-term="cloud-computing">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Cloud Computing</div>
+      <p class="term-def-desc">The delivery of computing resources — servers, storage, databases, networking, software — over the internet, on demand, with pay-as-you-go pricing. You rent instead of buy, and the provider handles the physical hardware.</p>
+    </div>
+  </div>
+
+  <p>Before the cloud, if a data team needed more processing power, they had to buy a new server, wait for delivery, rack it in a data center, install an operating system, configure networking, and then — maybe weeks later — start using it. With the cloud, you can spin up a powerful server in about 60 seconds, use it for two hours, shut it down, and pay only for those two hours.</p>
+
+  <div class="key-concept">
+    <h3>The Mental Model Shift</h3>
+    <p>On your laptop, you have a fixed amount of RAM, CPU, and disk. In the cloud, all of these are <em>elastic</em> — they can grow and shrink on demand. Your PySpark job that needs 100 machines for 30 minutes? Spin them up, run the job, shut them down. Total cost: a few dollars. Doing the same thing with physical hardware would cost tens of thousands and take weeks to procure.</p>
+  </div>
+
+  <h2>Why Data Engineers Need the Cloud</h2>
+
+  <p>As a data engineer, you work with PySpark, SQL, Python, and tools like Dremio. These tools process data at scale. The cloud gives you three fundamental advantages that matter for data work:</p>
+
+  <p><strong>1. Scale on demand.</strong> Your daily batch job processes 10 GB on most days, but on month-end it processes 500 GB. In the cloud, you can add more compute for that one heavy day and scale back down afterward. No over-provisioning, no idle hardware the rest of the month.</p>
+
+  <p><strong>2. Managed services.</strong> Instead of installing, patching, and tuning Hadoop, Spark, or a PostgreSQL database yourself, AWS offers managed versions. They handle the operations so you focus on the data. For example, Amazon EMR runs PySpark clusters without you managing the operating system, and Amazon Redshift gives you a petabyte-scale data warehouse without installing anything.</p>
+
+  <p><strong>3. Pay for what you use.</strong> No large upfront capital expenditure. No three-year hardware depreciation. A data engineering team can start with a small monthly bill and grow as the business grows. This is especially important for startups and teams experimenting with new data products.</p>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>If you currently run PySpark locally on your laptop, moving to the cloud is not just about running the same code on a bigger machine. It opens up entirely new patterns: auto-scaling clusters, serverless queries, event-driven pipelines, and storage that is effectively infinite. Think bigger than just "bigger hardware."</p>
+  </div>
+
+  <h2>What Is AWS?</h2>
+
+  <div class="term-def" data-term="aws">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS (Amazon Web Services)</div>
+      <p class="term-def-desc">Amazon's cloud computing platform, launched in 2006. It is the largest cloud provider in the world, offering over 200 services including computing power, storage, databases, machine learning, analytics, and more. You access all of these services over the internet and pay only for what you use.</p>
+    </div>
+  </div>
+
+  <p>AWS is not one product. It is a collection of over 200 individual services. You will never use all of them. As a data engineer, you will likely use about 15-20 services regularly. Think of AWS as a hardware store: it has thousands of tools, but a plumber only needs a specific subset.</p>
+
+  <h2>Core AWS Terminology: Regions, Availability Zones, and Edge Locations</h2>
+
+  <p>Before you create anything in AWS, you need to understand three geographic concepts that determine where your data lives and how fast your users can access it.</p>
+
+  <div class="term-def" data-term="aws-region">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Region</div>
+      <p class="term-def-desc">A physical geographic location in the world where AWS has data centers. Each region is a separate geographic area (like "US East (N. Virginia)" or "EU (Ireland)"). AWS has over 30 regions globally. When you create a resource, you choose which region it lives in. Data does not leave a region unless you explicitly configure it to.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="availability-zone">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Availability Zone (AZ)</div>
+      <p class="term-def-desc">Each AWS Region consists of multiple isolated locations called Availability Zones. An AZ is one or more discrete data centers, each with redundant power, networking, and connectivity, housed in separate facilities. A region typically has 3-6 AZs. By distributing your resources across multiple AZs, you protect against the failure of a single data center.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="edge-location">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Edge Location</div>
+      <p class="term-def-desc">A data center used by AWS content delivery services (like CloudFront) to cache content closer to users. Edge locations are in many more cities than Regions — over 400 globally. They do not run your compute workloads; they speed up delivery of static content like web pages, images, and videos by caching copies near the end user.</p>
+    </div>
+  </div>
+
+  <p>Here is a mental model: think of a Region as a city, an Availability Zone as a neighborhood in that city (each with its own power grid and internet connection), and an Edge Location as a local delivery depot that caches packages close to your house for faster delivery.</p>
+
+  <div class="arch-diagram">
+    <pre>
+AWS Global Infrastructure Mental Model
+
+  Region: US East (N. Virginia)          Region: EU (Ireland)
+  +---------------------------------+   +---------------------------------+
+  | AZ-1a      AZ-1b      AZ-1c    |   | AZ-1a      AZ-1b      AZ-1c    |
+  | [DC][DC]   [DC][DC]   [DC]     |   | [DC][DC]   [DC]       [DC][DC] |
+  +---------------------------------+   +---------------------------------+
+
+  Edge Locations (hundreds globally, for content caching):
+  New York, London, Tokyo, Sydney, Sao Paulo, Mumbai, ...
+    </pre>
+  </div>
+
+  <div class="callout warning">
+    <div class="callout-title"><span class="callout-key">&#33;</span> Warning</div>
+    <p>Not all AWS services are available in every region. New services often launch in <code>us-east-1</code> (N. Virginia) first. Before planning your architecture, check the AWS Regional Services List to confirm your required services are available in your chosen region.</p>
+  </div>
+
+  <h2>Creating Your AWS Account</h2>
+
+  <p>Creating an AWS account is straightforward, but there are a few things to get right from the start:</p>
+
+  <ol>
+    <li><strong>Go to</strong> <a href="https://aws.amazon.com/" target="_blank">aws.amazon.com</a> and click "Create an AWS Account."</li>
+    <li><strong>Enter your email</strong> and choose an account name. Use a professional email address — this becomes your root account.</li>
+    <li><strong>Provide payment information.</strong> AWS requires a credit card even for the Free Tier. You will not be charged unless you exceed Free Tier limits.</li>
+    <li><strong>Choose the Basic (free) support plan.</strong> You can upgrade later if needed.</li>
+    <li><strong>Enable MFA immediately</strong> on your root account. This is critical for security.</li>
+  </ol>
+
+  <div class="callout danger">
+    <div class="callout-title"><span class="callout-key">&#9888;</span> Danger</div>
+    <p>The email you use to create the account is the <strong>root account</strong>. The root account has unlimited access to everything in your AWS account and cannot be restricted. After creating the account, you should create an IAM user for daily work and never use the root account again. We cover IAM in detail later, but set up a daily-use IAM user immediately after account creation.</p>
+  </div>
+
+  <h2>The AWS Free Tier</h2>
+
+  <div class="term-def" data-term="aws-free-tier">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Free Tier</div>
+      <p class="term-def-desc">A program that offers new AWS accounts a set of free usage limits for the first 12 months, plus some services that remain free indefinitely. It includes 750 hours/month of a small EC2 instance, 5 GB of S3 storage, and 25 GB/month of DynamoDB, among others. After 12 months, standard pricing applies.</p>
+    </div>
+  </div>
+
+  <p>The Free Tier has three categories:</p>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Duration</th>
+          <th>Key Free Services</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>12-Month Free</strong></td>
+          <td>First 12 months after sign-up</td>
+          <td>750 hrs/month t2.micro EC2, 5 GB S3, 750 hrs/month RDS (db.t2.micro)</td>
+        </tr>
+        <tr>
+          <td><strong>Always Free</strong></td>
+          <td>Does not expire</td>
+          <td>1M requests/month Lambda, 25 GB DynamoDB, 10 GB CloudWatch logs</td>
+        </tr>
+        <tr>
+          <td><strong>Trial</strong></td>
+          <td>Short trial periods vary</td>
+          <td>Various services offer short free trials (e.g., 2 months of SageMaker)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Set up AWS Budgets immediately after creating your account. Create a budget alert at $1.00 so you get an email the moment any charge appears. Also enable AWS Cost Explorer to track your spending. Many people accidentally leave resources running and get surprise bills. Budget alerts prevent this.</p>
+  </div>
+
+  <h2>Tour of the AWS Management Console</h2>
+
+  <div class="term-def" data-term="aws-management-console">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Management Console</div>
+      <p class="term-def-desc">A web-based interface for managing your AWS resources. You access it at console.aws.amazon.com. It provides a graphical way to create, configure, and monitor your AWS services without writing any code. It is the most beginner-friendly way to interact with AWS.</p>
+    </div>
+  </div>
+
+  <p>After logging in to the console, here is what you see and what each part does:</p>
+
+  <ul>
+    <li><strong>Top navigation bar:</strong> Shows the current Region (top right), your account name, and a search bar. The Region selector is crucial — always verify you are in the correct region before creating resources.</li>
+    <li><strong>Services menu (left):</strong> Lists all AWS services organized by category. You can also search for services using the search bar.</li>
+    <li><strong>Recent/Visited services:</strong> The console remembers your recently used services for quick access.</li>
+    <li><strong>Services homepage:</strong> When you click a service, you land on its dashboard showing resources, metrics, and quick actions.</li>
+  </ul>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>Pin your most-used services to the navigation bar. Click the pin icon next to the search bar and drag your frequently used services (S3, EC2, IAM, CloudWatch) to the bar for one-click access.</p>
+  </div>
+
+  <h2>The AWS CLI: Your Command Line to the Cloud</h2>
+
+  <div class="term-def" data-term="aws-cli">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS CLI (Command Line Interface)</div>
+      <p class="term-def-desc">A unified tool to manage your AWS services from the terminal. Instead of clicking through the web console, you type commands like <code>aws s3 ls</code> to list your S3 buckets or <code>aws ec2 describe-instances</code> to see your virtual servers. It is scriptable, automatable, and essential for any serious cloud work.</p>
+    </div>
+  </div>
+
+  <p>As a data engineer who already works with terminals, the CLI will feel natural. It is also how you will automate infrastructure in production. Install it with:</p>
+
+  <pre><code class="language-bash"># macOS (using Homebrew)
+brew install awscli
+
+# Linux
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+unzip awscliv2.zip
+sudo ./aws/install
+
+# Verify installation
+aws --version
+# Output: aws-cli/2.x.x Python/3.x.x Linux/x86_64 exe/x86_64</code></pre>
+
+  <h3>Configuring AWS CLI Credentials</h3>
+
+  <p>After installing the CLI, you need to give it permission to access your AWS account. The most common method is using an access key:</p>
+
+  <pre><code class="language-bash"># Configure credentials interactively
+aws configure
+# Prompts for:
+# AWS Access Key ID: AKIAIOSFODNN7EXAMPLE
+# AWS Secret Access Key: wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+# Default region name: us-east-1
+# Default output format: json</code></pre>
+
+  <div class="callout warning">
+    <div class="callout-title"><span class="callout-key">&#33;</span> Warning</div>
+    <p>Never hard-code your access keys in scripts or commit them to Git. AWS credentials in a public repository is one of the most common causes of cloud security breaches. Always use <code>aws configure</code> or environment variables, and add <code>.aws/credentials</code> to your <code>.gitignore</code>.</p>
+  </div>
+
+  <p>You create access keys in the AWS Console under IAM > Users > Security credentials. After you create your daily-use IAM user (not the root account), generate access keys for that user.</p>
+
+  <h2>The Mental Model Shift: Local Machine to Cloud</h2>
+
+  <p>This is the most important conceptual leap for a data engineer new to the cloud. Here is how familiar concepts map from your laptop to AWS:</p>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Your Laptop</th>
+          <th>AWS Equivalent</th>
+          <th>What Changes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Hard drive</td>
+          <td>Amazon S3 (object storage)</td>
+          <td>Infinite capacity, pay per GB, access from anywhere</td>
+        </tr>
+        <tr>
+          <td>CPU / RAM</td>
+          <td>Amazon EC2 (virtual server)</td>
+          <td>Choose any size, scale up or down in minutes</td>
+        </tr>
+        <tr>
+          <td>Local Postgres</td>
+          <td>Amazon RDS / Redshift</td>
+          <td>Managed backups, patches, replication</td>
+        </tr>
+        <tr>
+          <td>Cron jobs</td>
+          <td>Amazon EventBridge / Lambda</td>
+          <td>Reliable scheduling, auto-retry, no server to maintain</td>
+        </tr>
+        <tr>
+          <td>Python scripts</td>
+          <td>AWS Lambda / Glue Jobs</td>
+          <td>Run without provisioning servers</td>
+        </tr>
+        <tr>
+          <td>Local Spark</td>
+          <td>Amazon EMR</td>
+          <td>Managed Spark clusters, auto-scale, spot instances</td>
+        </tr>
+        <tr>
+          <td>Firewall (iptables)</td>
+          <td>AWS VPC Security Groups</td>
+          <td>Cloud-native firewall, apply to any resource</td>
+        </tr>
+        <tr>
+          <td>Your user account</td>
+          <td>AWS IAM</td>
+          <td>Fine-grained permissions, roles, temporary credentials</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Key AWS Services for Data Engineers: A First Look</h2>
+
+  <p>Here are the core services you will use most often. We introduce them briefly now and go deep in later chapters.</p>
+
+  <div class="term-def" data-term="amazon-s3">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon S3 (Simple Storage Service)</div>
+      <p class="term-def-desc">AWS's object storage service. Think of it as an infinite hard drive in the cloud. You store files (called objects) in containers (called buckets). S3 is the foundation of nearly every data engineering workload on AWS. It stores raw data, processed data, Parquet files, logs, backups — everything. Chapter 2 is entirely about S3.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="amazon-ec2">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon EC2 (Elastic Compute Cloud)</div>
+      <p class="term-def-desc">AWS's virtual server service. You choose the CPU, memory, and storage you need, and AWS provisions a virtual machine (called an instance) in minutes. EC2 is how you run any software that needs a full operating system — databases, web servers, Spark drivers, Jupyter notebooks, and more. Chapter 3 covers EC2 in depth.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="amazon-emr">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon EMR (Elastic MapReduce)</div>
+      <p class="term-def-desc">A managed big data platform that runs Apache Spark, Hadoop, and other frameworks. Instead of installing and configuring a Spark cluster yourself, EMR handles cluster provisioning, software installation, and tuning. You just submit your PySpark job and EMR runs it on a cluster that auto-scales to match the workload. Chapter 3 and Chapter 4 cover EMR.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="aws-glue">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Glue</div>
+      <p class="term-def-desc">A serverless data integration service. Glue has three main parts: a Data Catalog (metadata repository for your data), ETL jobs (run PySpark scripts without managing clusters), and Crawlers (automatically discover schema and partition data). Glue is AWS's answer to "I want to run PySpark ETL without thinking about servers."</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="amazon-athena">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon Athena</div>
+      <p class="term-def-desc">A serverless query service that lets you run SQL queries directly on data stored in S3. No need to load data into a database first. Athena uses Presto/Trino under the hood. You just point it at your S3 data, define a table schema, and query with SQL. Think of it as Dremio's AWS-native cousin. Pay per terabyte of data scanned.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="amazon-redshift">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon Redshift</div>
+      <p class="term-def-desc">AWS's managed data warehouse. Redshift stores data in a columnar format optimized for analytical queries (the same principle as Parquet). It scales to petabytes and integrates with S3 via Redshift Spectrum, letting you query data in S3 without loading it into the warehouse. Think of it as the AWS equivalent of a massive, tuned Postgres optimized for analytics.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="aws-iam">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS IAM (Identity and Access Management)</div>
+      <p class="term-def-desc">The service that controls who can do what in your AWS account. IAM manages users, groups, roles, and policies. It answers two questions: "Who are you?" (authentication) and "What are you allowed to do?" (authorization). Every AWS service interaction goes through IAM. You cannot work in AWS without understanding IAM basics.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="amazon-vpc">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon VPC (Virtual Private Cloud)</div>
+      <p class="term-def-desc">Your own logically isolated network within AWS. A VPC defines the network boundaries where your resources live. You control IP address ranges, subnets, route tables, internet gateways, and security groups. Think of it as your private data center network, but virtual. Every AWS resource that needs network access lives inside a VPC. Chapter 6 covers VPCs in detail.</p>
+    </div>
+  </div>
+
+  <div class="arch-diagram">
+    <pre>
+Data Engineer's AWS Service Map
+
++---------------------------------------------------------------+
+|                        AWS Account                              |
+|                                                                |
+|  +-----------+  +-----------+  +-----------+  +-----------+   |
+|  |   S3      |  |   Glue    |  |  Athena   |  | Redshift  |   |
+|  | (Storage) |  | (ETL/     |  | (Query    |  | (Data     |   |
+|  |           |  |  Catalog) |  |  S3 data) |  |  Warehouse)|  |
+|  +-----+-----+  +-----+-----+  +-----+-----+  +-----+-----+   |
+|        |               |              |              |          |
+|        +-------+-------+-------+------+------+-------+          |
+|                |               |             |                  |
+|           +----+----+    +-----+-----+ +----+----+              |
+|           |   EMR   |    |  Lambda   | |   EC2  |              |
+|           | (Spark  |    | (Server-  | | (VMs)  |              |
+|           |  Clusters)|    |  less)   | |        |              |
+|           +---------+    +-----------+ +--------+              |
+|                                                                |
+|  All inside a VPC, all access controlled by IAM                 |
++---------------------------------------------------------------+
+    </pre>
+  </div>
+
+</div>
+
+<div class="difficulty-section intermediate">
+  <span class="difficulty-badge intermediate">Intermediate</span>
+
+  <h2>IaaS vs PaaS vs SaaS: Which Layer Do Data Engineers Work At?</h2>
+
+  <p>Cloud services come in three layers of abstraction. Understanding these layers helps you choose the right service for each task.</p>
+
+  <div class="term-def" data-term="iaas">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">IaaS (Infrastructure as a Service)</div>
+      <p class="term-def-desc">The cloud provider gives you raw computing resources — virtual machines, storage, networking — and you handle everything above that layer: the operating system, runtime, middleware, and your application. You have maximum control but maximum responsibility. AWS examples: EC2, EBS (block storage), VPC.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="paas">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">PaaS (Platform as a Service)</div>
+      <p class="term-def-desc">The cloud provider manages the infrastructure and the platform (operating system, runtime, middleware), and you only deploy your application code. You focus on your logic, not the server. AWS examples: AWS Elastic Beanstalk, AWS Glue (ETL platform), Amazon EMR (managed Spark platform).</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="saas">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">SaaS (Software as a Service)</div>
+      <p class="term-def-desc">The cloud provider manages everything — infrastructure, platform, and the application itself. You just use the software. You have no access to the underlying infrastructure. AWS examples: Amazon QuickSight (BI tool), Amazon Honeycode. Third-party examples: Snowflake, Databricks (when fully managed).</p>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Layer</th>
+          <th>You Manage</th>
+          <th>AWS Manages</th>
+          <th>AWS Examples</th>
+          <th>When Data Engineers Use</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>IaaS</strong></td>
+          <td>OS, runtime, app, data</td>
+          <td>Hardware, virtualization</td>
+          <td>EC2, EBS, VPC</td>
+          <td>Custom databases, specialized software</td>
+        </tr>
+        <tr>
+          <td><strong>PaaS</strong></td>
+          <td>App code, data</td>
+          <td>Hardware, OS, runtime</td>
+          <td>EMR, Glue, RDS</td>
+          <td>Most ETL work, managed databases</td>
+        </tr>
+        <tr>
+          <td><strong>SaaS</strong></td>
+          <td>Data only</td>
+          <td>Everything else</td>
+          <td>QuickSight, Athena</td>
+          <td>BI dashboards, ad-hoc queries</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Default to the highest abstraction layer that meets your needs. If AWS Glue (PaaS) can run your PySpark job, do not spin up an EC2 cluster (IaaS) to do it manually. Less management overhead means fewer bugs, faster delivery, and lower operational cost. Drop to IaaS only when you need OS-level control.</p>
+  </div>
+
+  <h2>AWS Regions Deep Dive: How to Choose a Region</h2>
+
+  <p>Choosing the right region is one of the first architectural decisions you make, and it has long-term consequences. Here are the four factors to consider:</p>
+
+  <p><strong>1. Latency.</strong> If your users are in London, deploy in the eu-west-2 (London) region. Data traveling across the ocean adds 100+ ms of latency. For interactive analytics dashboards, this matters. For batch ETL jobs that run at 3 AM, it matters less.</p>
+
+  <p><strong>2. Compliance.</strong> Some regulations require data to stay within a geographic boundary. GDPR requires EU personal data to be processed within the EU. Healthcare data (HIPAA) has similar constraints. If compliance matters, your region choice is made for you.</p>
+
+  <p><strong>3. Cost.</strong> AWS pricing varies by region. The same EC2 instance type can cost 10-20% more in one region versus another. Typically, us-east-1 (N. Virginia) is the cheapest because it is AWS's oldest and largest region. Check the pricing page for each service to compare.</p>
+
+  <p><strong>4. Service availability.</strong> Not all services are available in all regions. New AWS services typically launch in us-east-1 first and roll out to other regions over months. If your architecture depends on a newer service, verify regional availability.</p>
+
+  <div class="decision-framework">
+    <h3>Region Selection Decision Framework</h3>
+    <ol>
+      <li><strong>Is there a compliance requirement?</strong> If yes, choose the region that satisfies it. Stop here.</li>
+      <li><strong>Are your users in a specific geography?</strong> If yes, choose the nearest region for lowest latency.</li>
+      <li><strong>Do you need a specific new service?</strong> Check which regions support it. If only us-east-1, use us-east-1.</li>
+      <li><strong>Is cost the primary concern?</strong> Compare pricing across eligible regions. Usually us-east-1 is cheapest.</li>
+      <li><strong>Default:</strong> Use us-east-1 for development and the nearest region for production.</li>
+    </ol>
+  </div>
+
+  <h2>AWS Organizations and Multi-Account Strategies</h2>
+
+  <div class="term-def" data-term="aws-organizations">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Organizations</div>
+      <p class="term-def-desc">A service for centrally managing multiple AWS accounts. With Organizations, you create a management account that controls member accounts. You can apply policies (Service Control Policies) across all accounts, consolidate billing, and organize accounts into organizational units (OUs). Think of it as the "parent company" that governs all subsidiary AWS accounts.</p>
+    </div>
+  </div>
+
+  <p>Even as a solo data engineer, you should understand multi-account strategy because you will encounter it in any company of size. The common pattern is:</p>
+
+  <ul>
+    <li><strong>Management account:</strong> Only for billing and organization management. No workloads.</li>
+    <li><strong>Development account:</strong> Where engineers build and test. More relaxed permissions.</li>
+    <li><strong>Production account:</strong> Where live data and systems run. Strict access controls.</li>
+    <li><strong>Sandbox account:</strong> For experiments. Auto-destroys resources after a time limit to prevent cost overruns.</li>
+  </ul>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>If you are an individual learning AWS, a single account is fine. When you join a company, they will likely already have an Organization with multiple accounts. Just know the concept exists so you are not surprised when you see it.</p>
+  </div>
+
+  <h2>AWS Pricing Model: On-Demand, Reserved, and Spot</h2>
+
+  <p>AWS pricing for compute (EC2, EMR, etc.) follows three models. Understanding these is essential for cost management.</p>
+
+  <div class="term-def" data-term="on-demand-pricing">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">On-Demand Pricing</div>
+      <p class="term-def-desc">Pay a fixed rate per hour or per second with no long-term commitment. You start when you want and stop when you want. This is the most expensive per-unit pricing but the most flexible. Best for short-term, unpredictable, or first-time workloads. No upfront payment.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="reserved-instances">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Reserved Instances (RI)</div>
+      <p class="term-def-desc">You commit to using a specific instance type for 1 or 3 years in exchange for a significant discount (up to 72% compared to On-Demand). You pay whether you use it or not. Best for steady-state workloads like a database server that runs 24/7. Available as Standard (specific instance type) or Convertible (can change instance type).</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="spot-instances">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Spot Instances</div>
+      <p class="term-def-desc">Bid for unused EC2 capacity at up to 90% off On-Demand prices. The catch: AWS can terminate your instance with 2 minutes' notice if demand for that capacity increases. Best for fault-tolerant workloads like batch processing, distributed Spark jobs, and background tasks where a single node failure does not kill the whole job.</p>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Pricing Model</th>
+          <th>Discount vs On-Demand</th>
+          <th>Commitment</th>
+          <th>Interruption Risk</th>
+          <th>Best For</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>On-Demand</td>
+          <td>0% (baseline)</td>
+          <td>None</td>
+          <td>None</td>
+          <td>Short jobs, development, testing</td>
+        </tr>
+        <tr>
+          <td>Reserved (1 yr)</td>
+          <td>Up to 42%</td>
+          <td>1 year</td>
+          <td>None</td>
+          <td>Steady workloads: databases, always-on services</td>
+        </tr>
+        <tr>
+          <td>Reserved (3 yr)</td>
+          <td>Up to 72%</td>
+          <td>3 years</td>
+          <td>None</td>
+          <td>Long-term production workloads</td>
+        </tr>
+        <tr>
+          <td>Spot</td>
+          <td>Up to 90%</td>
+          <td>None</td>
+          <td>Can be terminated with 2 min notice</td>
+          <td>Batch ETL, Spark clusters, CI/CD</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Here is a concrete example: an m5.xlarge EC2 instance in us-east-1 (as of this writing):</p>
+
+  <ul>
+    <li><strong>On-Demand:</strong> $0.192/hour = ~$141/month</li>
+    <li><strong>Reserved (1 yr, No Upfront):</strong> ~$0.113/hour = ~$83/month (41% savings)</li>
+    <li><strong>Reserved (3 yr, All Upfront):</strong> ~$0.054/hour = ~$40/month (72% savings)</li>
+    <li><strong>Spot:</strong> ~$0.019/hour = ~$14/month (90% savings, but may be interrupted)</li>
+  </ul>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>For data engineering workloads, use a mix: Reserved Instances for always-on services (databases, Airflow scheduler), Spot Instances for batch processing (EMR Spark clusters, Glue workers), and On-Demand only for development and emergencies.</p>
+  </div>
+
+  <h2>The Shared Responsibility Model</h2>
+
+  <div class="term-def" data-term="shared-responsibility-model">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Shared Responsibility Model</div>
+      <p class="term-def-desc">AWS's security framework that defines what AWS is responsible for and what you (the customer) are responsible for. AWS secures the infrastructure: physical data centers, hardware, network, and the virtualization layer. You secure everything you deploy: your data, your IAM policies, your security groups, your encryption settings, and your application code.</p>
+    </div>
+  </div>
+
+  <div class="arch-diagram">
+    <pre>
+Shared Responsibility Model
+
+  AWS RESPONSIBILITY              CUSTOMER RESPONSIBILITY
+  (Security OF the Cloud)         (Security IN the Cloud)
+  +---------------------------+   +---------------------------+
+  | Physical data centers     |   | Customer data             |
+  | Physical hardware         |   | IAM user management       |
+  | Network infrastructure    |   | Security groups / NACLs   |
+  | Virtualization layer      |   | Encryption of data        |
+  | Managed service internals |   | OS patches (on EC2)       |
+  +---------------------------+   | Application security      |
+                                  | Network configuration     |
+                                  +---------------------------+
+    </pre>
+  </div>
+
+  <p>For data engineers, the customer side is where most of your security work happens. When you store data in S3, AWS protects the physical drives, but you must configure the bucket policy, enable encryption, and set IAM permissions. When you run an EC2 instance, AWS secures the hypervisor, but you must patch the OS and configure the firewall (security group).</p>
+
+  <div class="callout danger">
+    <div class="callout-title"><span class="callout-key">&#9888;</span> Danger</div>
+    <p>The most common AWS security incident is an S3 bucket left publicly accessible with sensitive data. AWS gives you the tools to secure your data, but it is <em>your</em> responsibility to use them. An open S3 bucket is not an AWS failure — it is a customer configuration failure.</p>
+  </div>
+
+  <h2>AWS Support Plans</h2>
+
+  <p>AWS offers four support plans. As a data engineer, you should know these exist even if you do not choose them yourself (your company will):</p>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Plan</th>
+          <th>Monthly Cost</th>
+          <th>Key Features</th>
+          <th>Who It Is For</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Basic</strong></td>
+          <td>Free</td>
+          <td>Community forums, documentation, AWS Health Dashboard</td>
+          <td>Individuals, learning</td>
+        </tr>
+        <tr>
+          <td><strong>Developer</strong></td>
+          <td>From $29</td>
+          <td>Email support during business hours, 1 primary contact, general guidance</td>
+          <td>Solo developers, small experiments</td>
+        </tr>
+        <tr>
+          <td><strong>Business</strong></td>
+          <td>From $100</td>
+          <td>24/7 email + chat + phone, unlimited contacts, AWS Trusted Advisor, <1 hr response for critical issues</td>
+          <td>Production workloads, teams</td>
+        </tr>
+        <tr>
+          <td><strong>Enterprise</strong></td>
+          <td>From $15,000</td>
+          <td>Everything in Business plus a dedicated Technical Account Manager, <15 min response for critical issues</td>
+          <td>Large enterprises, mission-critical systems</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Using the AWS CLI for Common Operations</h2>
+
+  <p>Here are the AWS CLI commands you will use most often as a data engineer:</p>
+
+  <pre><code class="language-bash"># List all S3 buckets in your account
+aws s3 ls
+
+# List objects in a specific bucket
+aws s3 ls s3://my-data-lake-bucket/
+
+# Upload a file to S3
+aws s3 cp local_data.csv s3://my-data-lake-bucket/raw/
+
+# Download a file from S3
+aws s3 cp s3://my-data-lake-bucket/processed/output.parquet ./
+
+# Sync a local directory to S3 (like rsync)
+aws s3 sync ./local_data/ s3://my-data-lake-bucket/raw/
+
+# List EC2 instances
+aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,State.Name,InstanceType]' --output table
+
+# Get current caller identity (who am I authenticated as?)
+aws sts get-caller-identity
+
+# List IAM users
+aws iam list-users --query 'Users[].UserName' --output table
+
+# Check your account's enabled regions
+aws account list-regions</code></pre>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>The <code>--query</code> parameter uses JMESPath syntax to filter and format output. Combined with <code>--output table</code>, it makes CLI output readable. Learn a few JMESPath patterns — they save you from parsing raw JSON output.</p>
+  </div>
+
+  <h2>Tags and Resource Organization</h2>
+
+  <div class="term-def" data-term="aws-tags">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Tags (AWS Resource Tags)</div>
+      <p class="term-def-desc">Key-value pairs attached to AWS resources for organization, cost tracking, and automation. For example, <code>Project:DataLake</code>, <code>Environment:Production</code>, <code>Owner:DataTeam</code>. Tags are the primary way to organize, search, and allocate costs across hundreds of resources.</p>
+    </div>
+  </div>
+
+  <p>Without tags, an AWS account with 200 resources is unmanageable. With tags, you can answer questions like "How much did the data lake project cost last month?" or "Which resources in the production environment are not using encryption?"</p>
+
+  <pre><code class="language-bash"># Tag an EC2 instance
+aws ec2 create-tags --resources i-0abcd1234efgh5678 --tags Key=Project,Value=DataLake Key=Environment,Value=Production
+
+# Tag an S3 bucket
+aws s3api put-bucket-tagging --bucket my-data-lake-bucket --tagging 'TagSet=[{Key=Project,Value=DataLake},{Key=Owner,Value=DataTeam}]'
+
+# List tags on a resource
+aws ec2 describe-tags --filters "Name=resource-id,Values=i-0abcd1234efgh5678"</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Define a tagging strategy on day one. At minimum, tag every resource with: <code>Project</code>, <code>Environment</code> (dev/staging/prod), <code>Owner</code>, and <code>CostCenter</code>. Enforce tagging with AWS Service Control Policies or AWS Config rules that prevent resource creation without required tags.</p>
+  </div>
+
+  <h2>CloudWatch Basics for Monitoring</h2>
+
+  <div class="term-def" data-term="amazon-cloudwatch">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon CloudWatch</div>
+      <p class="term-def-desc">AWS's monitoring and observability service. CloudWatch collects metrics (CPU usage, network traffic, error rates), logs (application output, system logs), and events (state changes, API calls). You create alarms that trigger notifications when a metric crosses a threshold. Think of it as AWS's built-in monitoring dashboard and alerting system.</p>
+    </div>
+  </div>
+
+  <pre><code class="language-bash"># List CloudWatch alarms
+aws cloudwatch describe-alarms --query 'MetricAlarms[].{Name:AlarmName,State:StateValue}' --output table
+
+# Get EC2 CPU utilization for the last hour
+aws cloudwatch get-metric-statistics \
+  --namespace AWS/EC2 \
+  --metric-name CPUUtilization \
+  --dimensions Name=InstanceId,Value=i-0abcd1234efgh5678 \
+  --start-time $(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%S) \
+  --end-time $(date -u +%Y-%m-%dT%H:%M:%S) \
+  --period 300 \
+  --statistics Average \
+  --output table</code></pre>
+
+  <h2>AWS CloudTrail for Audit Logging</h2>
+
+  <div class="term-def" data-term="aws-cloudtrail">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS CloudTrail</div>
+      <p class="term-def-desc">A service that records every API call made in your AWS account: who made it, when, from what IP address, and what the response was. CloudTrail is your audit log. If someone deletes an S3 bucket, CloudTrail records exactly who did it and when. It is enabled by default for 90 days of management events. For longer retention, create a Trail that writes to S3.</p>
+    </div>
+  </div>
+
+  <pre><code class="language-bash"># Query CloudTrail for recent S3 bucket deletions
+aws cloudtrail lookup-events \
+  --lookup-attributes AttributeKey=EventName,AttributeValue=DeleteBucket \
+  --max-results 10 \
+  --output table</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Enable CloudTrail in every AWS account and configure it to write logs to a separate, secure S3 bucket with Object Lock enabled. CloudTrail logs are your forensic record after any security incident. Without them, you cannot investigate what happened.</p>
+  </div>
+
+</div>
+
+<div class="difficulty-section advanced">
+  <span class="difficulty-badge advanced">Advanced</span>
+
+  <h2>The AWS Well-Architected Framework for Data Engineering</h2>
+
+  <div class="term-def" data-term="well-architected-framework">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Well-Architected Framework</div>
+      <p class="term-def-desc">A set of best practices and guidelines from AWS for building secure, high-performing, resilient, and efficient cloud architectures. The framework defines six pillars that every workload should optimize. AWS provides a Well-Architected Tool that reviews your workload against these pillars and identifies risks.</p>
+    </div>
+  </div>
+
+  <p>The six pillars and what they mean for data engineering:</p>
+
+  <p><strong>1. Operational Excellence.</strong> Run and monitor systems to deliver business value and improve processes. For data engineering, this means: automate pipeline deployments, monitor job success rates, alert on data freshness SLAs, and have runbooks for common failures. If your PySpark job fails at 3 AM, does someone get paged? Can they fix it without you?</p>
+
+  <p><strong>2. Security.</strong> Protect data, systems, and assets. For data engineering: encrypt data at rest (S3) and in transit (TLS), use IAM roles instead of access keys, implement least-privilege access to data catalogs, and audit data access with CloudTrail. Your data lake should not be a data swamp that anyone can read.</p>
+
+  <p><strong>3. Reliability.</strong> Ensure workloads perform their intended functions consistently. For data engineering: design pipelines that retry on failure, use multi-AZ deployments for critical databases, implement idempotent ETL jobs (so re-running does not create duplicates), and have a disaster recovery plan for your data.</p>
+
+  <p><strong>4. Performance Efficiency.</strong> Use resources efficiently. For data engineering: choose the right instance types for EMR clusters, use columnar formats (Parquet) for fast reads, partition data for efficient scans, and scale compute to match workload patterns. Running a 100-node cluster for a job that needs 10 nodes wastes money.</p>
+
+  <p><strong>5. Cost Optimization.</strong> Achieve business outcomes at the lowest price. For data engineering: use Spot Instances for batch workloads, implement S3 lifecycle policies to archive old data to Glacier, right-size EMR clusters, and use compression to reduce storage costs. Data engineering can be expensive; cost optimization is not optional.</p>
+
+  <p><strong>6. Sustainability.</strong> Minimize environmental impact. For data engineering: use the right-sizing and auto-scaling strategies that also save money, choose regions powered by renewable energy, and avoid idle resources. AWS's most efficient regions (in terms of carbon) are often in Europe.</p>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>Use the <a href="https://console.aws.amazon.com/wellarchitected" target="_blank">AWS Well-Architected Tool</a> (free) to review your workloads. It asks you a series of questions and generates a report highlighting risks. Even running it once on a data pipeline is eye-opening.</p>
+  </div>
+
+  <h2>Multi-Region Architectures for Data Workloads</h2>
+
+  <p>Most data workloads start in a single region. But as your organization grows, you may need multi-region architecture for disaster recovery, compliance, or latency. Here are the common patterns:</p>
+
+  <p><strong>Primary-Secondary (Warm Standby).</strong> Your primary data pipeline runs in us-east-1. A secondary, smaller copy of the infrastructure runs in eu-west-1. S3 Cross-Region Replication copies data between regions. If the primary region fails, you promote the secondary. RPO (Recovery Point Objective) depends on replication lag — usually seconds to minutes.</p>
+
+  <p><strong>Active-Active.</strong> Both regions run full pipelines simultaneously. Data is replicated bidirectionally. Users route to the nearest region via Route 53 (DNS). This is the most resilient but the most complex. You must handle conflict resolution for simultaneous writes to the same data.</p>
+
+  <p><strong>Data Residency Only.</strong> Different regions for different compliance requirements. EU customer data stays in eu-west-1. US customer data stays in us-east-1. No replication between regions. Simple to reason about, but no cross-region disaster recovery.</p>
+
+  <div class="arch-diagram">
+    <pre>
+Multi-Region: Warm Standby Pattern
+
+  Region: us-east-1 (Primary)        Region: eu-west-1 (Secondary)
+  +----------------------------+     +----------------------------+
+  |  S3 Bucket (primary data)  |     |  S3 Bucket (replica)       |
+  |  EMR Cluster (active)      |     |  EMR Cluster (scaled down) |
+  |  Redshift (primary)        |     |  Redshift (read replica)    |
+  |  Glue Jobs (active)        |     |  Glue Jobs (defined, idle)  |
+  +----------------------------+     +----------------------------+
+          |                                    ^
+          |  S3 Cross-Region Replication        |
+          +------------------------------------+
+                  (near real-time)
+    </pre>
+  </div>
+
+  <h2>Cost Optimization Strategies</h2>
+
+  <p>Cloud costs are a top concern for every data team. Here are the primary strategies:</p>
+
+  <p><strong>Right-sizing.</strong> Match instance types to actual workload requirements. If your EMR cluster CPU averages 15%, you are paying for capacity you do not need. Check CloudWatch metrics, then downsize. An m5.4xlarge averaging 10% CPU might work fine as an m5.xlarge at 40% CPU for one-fourth the cost.</p>
+
+  <p><strong>Reserved Instances and Savings Plans.</strong> For workloads that run continuously (databases, Airflow schedulers, always-on EMR master nodes), commit to 1 or 3 years for deep discounts. AWS Savings Plans offer more flexibility than RIs — you commit to a dollar amount of compute spend per hour rather than a specific instance type.</p>
+
+  <div class="term-def" data-term="savings-plans">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Savings Plans</div>
+      <p class="term-def-desc">A flexible pricing model that offers significant discounts (up to 72%) in exchange for a commitment to a consistent amount of compute usage (measured in dollars per hour) over 1 or 3 years. Unlike Reserved Instances, Savings Plans automatically apply to any instance type, region, or service within the plan type. Compute Savings Plans cover EC2, EMR, Lambda, and Fargate.</p>
+    </div>
+  </div>
+
+  <p><strong>Spot Instances for batch processing.</strong> EMR and Glue both support Spot Instances. A PySpark job with 50 executor nodes can use Spot for 45 of them and On-Demand for the core 5. If some Spot nodes are reclaimed, Spark reschedules the tasks on remaining nodes. The job runs slightly slower but costs 70-90% less.</p>
+
+  <p><strong>Auto-scaling.</strong> Configure EMR clusters to scale based on YARN memory availability. The cluster adds nodes when there are pending tasks and removes them when idle. You pay only for the compute you actually use.</p>
+
+  <p><strong>Storage tiering.</strong> Move old data to cheaper S3 storage classes. Raw logs older than 90 days move to S3 Standard-IA. Data older than 1 year moves to Glacier. This alone can cut storage costs by 50-80%.</p>
+
+  <h2>Disaster Recovery: RPO and RTO</h2>
+
+  <div class="term-def" data-term="rpo">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">RPO (Recovery Point Objective)</div>
+      <p class="term-def-desc">The maximum acceptable amount of data loss measured in time. If RPO is 1 hour, you can tolerate losing at most 1 hour of data in a disaster. RPO determines how frequently you need to back up or replicate data. An RPO of zero means zero data loss — you need synchronous replication.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="rto">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">RTO (Recovery Time Objective)</div>
+      <p class="term-def-desc">The maximum acceptable duration of downtime after a disaster. If RTO is 4 hours, your system must be back online within 4 hours of a failure. RTO determines how much standby infrastructure you need. A shorter RTO requires faster (and more expensive) recovery mechanisms.</p>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>DR Strategy</th>
+          <th>RPO</th>
+          <th>RTO</th>
+          <th>Cost</th>
+          <th>How It Works for Data</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Backup & Restore</td>
+          <td>Hours</td>
+          <td>Hours to days</td>
+          <td>Low</td>
+          <td>S3 versioning + cross-region backup; restore from backup when needed</td>
+        </tr>
+        <tr>
+          <td>Warm Standby</td>
+          <td>Minutes</td>
+          <td>Minutes to hours</td>
+          <td>Medium</td>
+          <td>S3 CRR + scaled-down secondary infrastructure; scale up on failover</td>
+        </tr>
+        <tr>
+          <td>Multi-Region Active-Active</td>
+          <td>Near-zero</td>
+          <td>Seconds to minutes</td>
+          <td>High</td>
+          <td>Full pipeline in both regions; DNS failover</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Cloud Economics: Total Cost of Ownership</h2>
+
+  <div class="term-def" data-term="tco">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">TCO (Total Cost of Ownership)</div>
+      <p class="term-def-desc">The complete cost of a system including all direct and indirect costs. For on-premises, TCO includes hardware purchase, power, cooling, network, physical security, staff salaries, software licenses, and the opportunity cost of capital. For cloud, TCO includes service fees, data transfer, support, and the engineering time to manage cloud resources. TCO comparison is how you justify cloud migration to leadership.</p>
+    </div>
+  </div>
+
+  <p>The hidden costs of running data infrastructure on-premises that people often forget:</p>
+
+  <ul>
+    <li><strong>Power and cooling:</strong> A server rack can consume $15,000-$20,000/year in electricity and cooling.</li>
+    <li><strong>Staff time:</strong> A dedicated sysadmin costs $80,000-$120,000/year. In the cloud, managed services reduce this by 50-70%.</li>
+    <li><strong>Idle capacity:</strong> Most on-premises clusters run at 10-20% average utilization. You pay for 100% of the hardware 100% of the time.</li>
+    <li><strong>Procurement delay:</strong> Buying new hardware takes 4-8 weeks. During that time, your team waits and your data grows.</li>
+    <li><strong>Disaster recovery:</strong> Maintaining a secondary data center doubles your hardware cost. In the cloud, you pay for standby only when you use it.</li>
+  </ul>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>Use the <a href="https://calculator.aws/" target="_blank">AWS Pricing Calculator</a> to estimate cloud costs before you build. It lets you model your architecture and see the monthly bill. For a fair comparison, include the on-premises hidden costs listed above.</p>
+  </div>
+
+  <h2>AWS Service Quotas and Limits</h2>
+
+  <div class="term-def" data-term="service-quotas">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Service Quotas (formerly Service Limits)</div>
+      <p class="term-def-desc">AWS imposes default limits on the number of resources you can create in each service, to prevent accidental over-provisioning and protect service capacity. For example, the default limit for S3 buckets is 1,000 per account, and the default limit for vCPIs for On-Demand EC2 instances is 5 per region. You can request limit increases through the AWS Console or the Service Quotas API.</p>
+    </div>
+  </div>
+
+  <p>Common quotas that affect data engineers:</p>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Default Quota</th>
+          <th>Can Be Increased?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>S3 buckets per account</td>
+          <td>1,000</td>
+          <td>Yes (via support case)</td>
+        </tr>
+        <tr>
+          <td>Concurrent EMR clusters</td>
+          <td>20 (varies)</td>
+          <td>Yes (via Service Quotas)</td>
+        </tr>
+        <tr>
+          <td>On-Demand vCPUs per region</td>
+          <td>5 (new accounts), scales up over time</td>
+          <td>Yes (via Service Quotas)</td>
+        </tr>
+        <tr>
+          <td>Glue concurrent job runs</td>
+          <td>Varies by region</td>
+          <td>Yes (via Service Quotas)</td>
+        </tr>
+        <tr>
+          <td>Lambda concurrent executions</td>
+          <td>1,000 per region</td>
+          <td>Yes (via Service Quotas)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warning">
+    <div class="callout-title"><span class="callout-key">&#33;</span> Warning</div>
+    <p>New AWS accounts have very low service quotas. Your first production deployment might fail with "limit exceeded" errors. Request quota increases for your key services <em>before</em> you need them. It can take hours to days for increases to be approved.</p>
+  </div>
+
+  <h2>Service-Linked Roles and Advanced IAM Concepts Preview</h2>
+
+  <div class="term-def" data-term="service-linked-role">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Service-Linked Role</div>
+      <p class="term-def-desc">A special type of IAM role that is linked directly to an AWS service. The service assumes this role to perform actions on your behalf. You do not create or manage service-linked roles — the service creates them automatically. For example, when you create an EMR cluster, AWS creates an <code>AWSServiceRoleForEMRCleanup</code> role that EMR uses to clean up resources after the cluster terminates. You cannot edit the permissions of a service-linked role.</p>
+    </div>
+  </div>
+
+  <p>Key IAM concepts you will use as a data engineer:</p>
+
+  <ul>
+    <li><strong>IAM Roles vs. IAM Users:</strong> Users represent people. Roles represent services or temporary access. Always use roles for EC2 instances, Lambda functions, and Glue jobs — never embed access keys.</li>
+    <li><strong>Trust policies:</strong> A role has a trust policy that says "this service can assume this role." For example, an EC2 role has a trust policy allowing ec2.amazonaws.com to assume it.</li>
+    <li><strong>Permission boundaries:</strong> An advanced policy that sets the maximum permissions an IAM entity can have, even if another policy grants more. Useful for delegating administration safely.</li>
+    <li><strong>STS (Security Token Service):</strong> Issues temporary credentials with a limited lifetime (minutes to hours). Used for cross-account access, federated login, and role assumption. Temporary credentials are safer than long-lived access keys because they expire.</li>
+  </ul>
+
+  <pre><code class="language-bash"># Assume a role and get temporary credentials
+aws sts assume-role \
+  --role-arn "arn:aws:iam::123456789012:role/DataEngineerRole" \
+  --role-session-name "data-pipeline-session"
+
+# Get temporary credentials for a specific duration (up to 12 hours)
+aws sts assume-role \
+  --role-arn "arn:aws:iam::123456789012:role/DataEngineerRole" \
+  --role-session-name "etl-job" \
+  --duration-seconds 3600</code></pre>
+
+  <div class="key-concept">
+    <h3>The Principle of Least Privilege</h3>
+    <p>Every IAM role, user, and policy should grant only the minimum permissions needed to perform its task. Your ETL Glue job role should have permission to read from the source S3 bucket, write to the target S3 bucket, and nothing else. Not "S3 Full Access." Not "Administrator." The narrower the permissions, the smaller the blast radius if credentials are compromised.</p>
+  </div>
+
+  <p>We will cover IAM in full depth in Chapter 6. For now, remember: always use roles for services, never hard-code credentials, and grant least privilege.</p>
+
+</div>
+
+<div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">What is the fundamental difference between cloud computing and on-premises infrastructure?</p>
+<p class="qa-answer">The core difference is the ownership and elasticity model. On-premises means you buy, house, and maintain physical servers in your own data center. You pay the full capital cost upfront, wait weeks for hardware delivery, and bear all operational burden (power, cooling, physical security, hardware failures). Cloud computing means you rent compute and storage from a provider like AWS, paying only for what you use, with no upfront hardware purchase. The key advantage is elasticity: on-premises capacity is fixed (you own what you own), while cloud capacity is elastic (you can spin up 100 servers for 30 minutes and shut them down). A practical example: if your nightly ETL job needs 50 machines for one hour, on-premises requires buying and maintaining 50 servers that sit idle 23 hours a day. On AWS, you launch an EMR cluster with 50 nodes, run the job, terminate the cluster, and pay roughly $12 instead of $200,000 in hardware. The trade-off is that cloud costs are ongoing operational expenditure (OpEx) rather than one-time capital expenditure (CapEx), and you must actively manage usage to avoid surprise bills.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What are AWS Regions and Availability Zones, and why do they matter for data engineering?</p>
+<p class="qa-answer">An AWS Region is a physical geographic area (like us-east-1 in N. Virginia or eu-west-1 in Ireland) where AWS operates multiple data centers. Each Region contains 3-6 Availability Zones (AZs), and each AZ is one or more discrete data centers with independent power, cooling, and networking. Regions and AZs matter for data engineering because they determine latency, cost, compliance, and resilience. For latency: if your users are in London, deploying in eu-west-2 gives 10-20ms response times versus 100+ms from us-east-1. For compliance: GDPR requires EU personal data to stay in EU regions. For cost: the same r5.xlarge instance costs different amounts in different regions (us-east-1 is typically cheapest). For resilience: distributing your EMR cluster across 2 AZs means one AZ failure does not take down your pipeline. A common data engineering pattern is to deploy your primary pipeline in one region and use S3 Cross-Region Replication for disaster recovery in a second region, achieving an RPO of minutes for a fraction of the cost of a full secondary data center.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do IaaS, PaaS, and SaaS differ, and where do data engineering services like EMR and Glue fit?</p>
+<p class="qa-answer">IaaS (Infrastructure as a Service) gives you raw compute and storage; you manage everything above the hypervisor (OS, runtime, applications, data). AWS EC2 and VPC are IaaS. PaaS (Platform as a Service) gives you a managed platform; the provider handles the OS, runtime, and middleware, and you deploy only your application code and data. Amazon EMR is PaaS because AWS manages the Spark/Hadoop installation, YARN configuration, and cluster provisioning, while you write the PySpark code. AWS Glue is also PaaS, going further by making the cluster invisible entirely (serverless Spark). SaaS (Software as a Service) is a fully managed application where you only bring data. Amazon QuickSight (BI) and Athena (query service) are SaaS-like. For data engineers, the practical rule is: default to the highest abstraction that meets your needs. If Glue can run your PySpark job, do not spin up EMR manually. If Athena can answer your query, do not launch a Spark cluster. Drop to IaaS (raw EC2) only when you need OS-level control, like running a custom database or installing software that managed services do not support.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What are the AWS Free Tier gotchas that catch beginners off guard?</p>
+<p class="qa-answer">The Free Tier has several traps that lead to unexpected charges. First, the 12-month free tier expires: after 12 months, your 750 hours/month of t2.micro EC2 and 5 GB of S3 storage start billing at standard rates. Many people forget this and get a surprise bill in month 13. Second, the Free Tier covers only specific instance types: t2.micro for EC2 and db.t2.micro for RDS. If you launch a t3.medium for a data workload, you pay full price from the first hour. Third, data transfer out of AWS costs $0.09/GB after the first 100 GB/month, even on the Free Tier. Downloading a 500 GB dataset to your laptop costs about $36. Fourth, EBS volumes and EBS snapshots are not free; the Free Tier includes 30 GB of EBS, but most data workloads need more. Fifth, some services have short trial periods (like 2 months of SageMaker) that start billing automatically after the trial. The single most important action is to set up AWS Budgets immediately after account creation with a $1 alert threshold, so you receive an email the moment any charge appears. Also use AWS Cost Explorer weekly to catch services you forgot to terminate.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What are the essential AWS CLI commands for data engineers and how do you configure credentials securely?</p>
+<p class="qa-answer">Configure credentials securely by running <code>aws configure</code>, which stores your access key ID, secret key, default region, and output format in <code>~/.aws/credentials</code> and <code>~/.aws/config</code>. Never hardcode access keys in scripts or commit them to Git. On EC2 instances and EMR, use IAM instance profiles instead of access keys entirely. Essential commands for data engineers include: <code>aws s3 ls</code> to list buckets, <code>aws s3 cp file.csv s3://bucket/path/</code> to upload files, <code>aws s3 sync ./local/ s3://bucket/path/</code> for directory sync, <code>aws s3 ls s3://bucket/prefix/ --recursive</code> to list all objects under a prefix, <code>aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,State.Name,InstanceType]' --output table</code> to see running instances, <code>aws emr list-clusters --active-states WAITING RUNNING</code> to find active EMR clusters, and <code>aws sts get-caller-identity</code> to verify which IAM identity your CLI is using. The <code>--query</code> parameter uses JMESPath syntax and combined with <code>--output table</code> produces readable output instead of raw JSON.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do AWS pricing models (On-Demand, Reserved, Spot) apply to data engineering workloads?</p>
+<p class="qa-answer">On-Demand pricing charges a fixed rate per hour/second with no commitment. It is the most expensive per unit but the most flexible. Use it for development, testing, and short one-off jobs. Reserved Instances commit you to 1 or 3 years for up to 72% savings versus On-Demand. Use them for always-on workloads like an Airflow scheduler on EC2 or a Redshift cluster that runs 24/7. Savings Plans are a more flexible alternative that commits to a dollar amount of compute spend per hour rather than a specific instance type. Spot Instances offer up to 90% off On-Demand but can be terminated with 2 minutes' notice. Use Spot for fault-tolerant batch workloads like EMR task nodes running PySpark jobs. If a Spot node is reclaimed, Spark reruns the affected tasks on remaining nodes. The recommended mix for data engineering is: Reserved Instances or Savings Plans for persistent infrastructure (databases, schedulers, EMR master/core nodes), Spot Instances for batch processing (EMR task nodes, Glue workers), and On-Demand only for development and emergencies. A concrete example: a 5-node EMR cluster running a 45-minute nightly ETL job costs $3.96/day on On-Demand but only $1.22/day when using Spot for task nodes, saving 69% monthly.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What are the six pillars of the AWS Well-Architected Framework and how do they apply to data pipelines?</p>
+<p class="qa-answer">The six pillars are Operational Excellence, Security, Reliability, Performance Efficiency, Cost Optimization, and Sustainability. For data engineering, Operational Excellence means automating pipeline deployments (CI/CD for PySpark code), monitoring job success rates with CloudWatch, and having runbooks for common failures. Security means encrypting S3 data at rest (SSE-KMS for regulated data), using IAM roles (not access keys) for EMR, implementing least-privilege policies, and auditing with CloudTrail. Reliability means designing idempotent ETL jobs so re-runs do not create duplicates, deploying across multiple AZs, and implementing retry logic for transient S3 errors. Performance Efficiency means choosing memory-optimized instances (r5) for Spark executors, using Parquet with Zstd compression for fast reads, and partitioning data for efficient scans. Cost Optimization means using Spot Instances for batch workloads, implementing S3 lifecycle policies to archive old data to Glacier, right-sizing EMR clusters, and using transient clusters instead of long-running ones. Sustainability means choosing regions powered by renewable energy and avoiding idle resources. You can use the free AWS Well-Architected Tool to evaluate your data pipelines against these pillars.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is the Shared Responsibility Model and what security mistakes do data engineers commonly make?</p>
+<p class="qa-answer">The Shared Responsibility Model defines what AWS secures versus what you secure. AWS is responsible for "security OF the cloud": physical data centers, hardware, network infrastructure, and the virtualization layer. You are responsible for "security IN the cloud": your data, IAM policies, security groups, encryption settings, OS patches on EC2, and application security. The most common security mistakes data engineers make are: (1) Leaving S3 buckets publicly accessible, which has caused numerous data breaches. Always keep "Block all public access" enabled and use presigned URLs for temporary sharing. (2) Using the root account for daily work. Create an IAM user with limited permissions instead. (3) Hardcoding AWS access keys in PySpark scripts or committing them to Git. Use IAM instance profiles on EMR instead. (4) Granting overly broad IAM policies like "S3 Full Access" instead of least-privilege policies scoped to specific buckets and prefixes. (5) Not enabling encryption on S3 buckets containing PII or financial data. Use SSE-KMS and enforce it with a bucket policy that denies unencrypted PUT requests. (6) Not enabling CloudTrail for audit logging. Without CloudTrail, you cannot investigate who accessed or deleted data after a security incident.</p>
+</div>
+
+</div>
+
+<div class="resources-section">
+  <h2>Top 10 Resources</h2>
+  <div class="resources-grid">
+    <a href="https://aws.amazon.com/what-is-cloud-computing/" target="_blank" class="resource-card">
+      <div class="resource-card-number">1</div>
+      <div class="resource-card-title">AWS What Is Cloud Computing</div>
+      <div class="resource-card-desc">Official AWS explanation of cloud computing concepts</div>
+    </a>
+    <a href="https://aws.amazon.com/getting-started/" target="_blank" class="resource-card">
+      <div class="resource-card-number">2</div>
+      <div class="resource-card-title">AWS Getting Started</div>
+      <div class="resource-card-desc">Step-by-step guides for setting up your first AWS resources</div>
+    </a>
+    <a href="https://aws.amazon.com/free/" target="_blank" class="resource-card">
+      <div class="resource-card-number">3</div>
+      <div class="resource-card-title">AWS Free Tier</div>
+      <div class="resource-card-desc">Details on free tier limits and what is available at no cost</div>
+    </a>
+    <a href="https://aws.amazon.com/architecture/well-architected/" target="_blank" class="resource-card">
+      <div class="resource-card-number">4</div>
+      <div class="resource-card-title">AWS Well-Architected Framework</div>
+      <div class="resource-card-desc">The six pillars and best practices for cloud architecture</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/cli/" target="_blank" class="resource-card">
+      <div class="resource-card-number">5</div>
+      <div class="resource-card-title">AWS CLI Documentation</div>
+      <div class="resource-card-desc">Complete reference for all AWS CLI commands and configuration</div>
+    </a>
+    <a href="https://calculator.aws/" target="_blank" class="resource-card">
+      <div class="resource-card-number">6</div>
+      <div class="resource-card-title">AWS Pricing Calculator</div>
+      <div class="resource-card-desc">Estimate your monthly AWS bill before you build</div>
+    </a>
+    <a href="https://aws.amazon.com/architecture/" target="_blank" class="resource-card">
+      <div class="resource-card-number">7</div>
+      <div class="resource-card-title">AWS Architecture Center</div>
+      <div class="resource-card-desc">Reference architectures, patterns, and best practices by workload type</div>
+    </a>
+    <a href="https://explore.skillbuilder.aws/learn/course/external/view/elearning/134/aws-cloud-practitioner-essentials" target="_blank" class="resource-card">
+      <div class="resource-card-number">8</div>
+      <div class="resource-card-title">AWS Cloud Practitioner Essentials (Free)</div>
+      <div class="resource-card-desc">Free official course covering AWS fundamentals for beginners</div>
+    </a>
+    <a href="https://www.youtube.com/@AWSEvents" target="_blank" class="resource-card">
+      <div class="resource-card-number">9</div>
+      <div class="resource-card-title">AWS re:Invent Videos</div>
+      <div class="resource-card-desc">Deep-dive technical talks from AWS's annual conference</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/" target="_blank" class="resource-card">
+      <div class="resource-card-number">10</div>
+      <div class="resource-card-title">AWS Documentation</div>
+      <div class="resource-card-desc">The definitive reference for every AWS service</div>
+    </a>
+  </div>
+</div>
+
+<div class="chapter-nav">
+  <a href="../index.html" class="chapter-nav-link prev">
+    <div class="chapter-nav-direction">Previous</div>
+    <div class="chapter-nav-title">Overview</div>
+  </a>
+  <a href="ch02-cloud-storage.html" class="chapter-nav-link next">
+    <div class="chapter-nav-direction">Next</div>
+    <div class="chapter-nav-title">AWS Storage — S3 & Data Formats</div>
+  </a>
+</div>
+
+</div>
+</main>
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="../index.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="ch02-cloud-storage.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+<script src="../js/navigation.js"></script>
+</body>
+</html>

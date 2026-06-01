@@ -1,0 +1,88 @@
+{
+  "courseTitle": "Cloud Data Engineering with AWS",
+  "courseSubtitle": "From PySpark & Dremio to the Cloud — A Complete Guide",
+  "targetAudience": "Data engineers with PySpark/Dremio/SQL/Python experience but NO cloud background",
+  "focusCloud": "AWS only",
+  "chapters": [
+    {
+      "id": "ch01",
+      "number": 1,
+      "title": "Cloud Fundamentals for Data Engineers",
+      "file": "ch01-cloud-fundamentals.html",
+      "description": "What is the cloud, why it matters for data engineering, AWS core concepts, accounts, billing, and the mental model shift from local to cloud.",
+      "icon": "☁️"
+    },
+    {
+      "id": "ch02",
+      "number": 2,
+      "title": "AWS Storage — S3 and Data Formats",
+      "file": "ch02-cloud-storage.html",
+      "description": "Object storage, S3 buckets, storage classes, data formats (Parquet/Avro/ORC/JSON), partitioning strategies, and lifecycle policies.",
+      "icon": "🗄️"
+    },
+    {
+      "id": "ch03",
+      "number": 3,
+      "title": "Compute Services — EC2, EMR & Auto-Scaling",
+      "file": "ch03-compute-services.html",
+      "description": "Virtual machines, instance types, EMR clusters, auto-scaling groups, spot instances, and right-sizing compute for data workloads.",
+      "icon": "⚙️"
+    },
+    {
+      "id": "ch04",
+      "number": 4,
+      "title": "PySpark on AWS — EMR, Configuration & Optimization",
+      "file": "ch04-pyspark-cloud.html",
+      "description": "Setting up PySpark on EMR, reading/writing S3 data, Spark configuration tuning, dynamic allocation, shuffle optimization, and cost management.",
+      "icon": "🔥"
+    },
+    {
+      "id": "ch05",
+      "number": 5,
+      "title": "Data Lakes, Lakehouse & Dremio on AWS",
+      "file": "ch05-data-lakes-lakehouse.html",
+      "description": "Data lake architecture, Delta Lake/Iceberg/Hudi, medallion architecture, Dremio in the cloud, query acceleration, and data reflections.",
+      "icon": "🏗️"
+    },
+    {
+      "id": "ch06",
+      "number": 6,
+      "title": "Networking, VPC & Security in AWS",
+      "file": "ch06-networking-security.html",
+      "description": "VPCs, subnets, security groups, NACLs, IAM roles and policies, data encryption, private endpoints, and compliance for data workloads.",
+      "icon": "🔒"
+    },
+    {
+      "id": "ch07",
+      "number": 7,
+      "title": "Data Pipeline Orchestration on AWS",
+      "file": "ch07-pipeline-orchestration.html",
+      "description": "Airflow on MWAA, Step Functions, EventBridge, DAG design patterns, idempotency, backfilling, monitoring, and alerting.",
+      "icon": "🔄"
+    },
+    {
+      "id": "ch08",
+      "number": 8,
+      "title": "Serverless & Managed Data Services",
+      "file": "ch08-serverless-managed.html",
+      "description": "Athena, Glue crawlers and ETL, Redshift Serverless, event-driven processing, when to go serverless vs. provisioned, and cost optimization.",
+      "icon": "⚡"
+    },
+    {
+      "id": "ch09",
+      "number": 9,
+      "title": "Infrastructure as Code for Data Engineers",
+      "file": "ch09-infrastructure-as-code.html",
+      "description": "Terraform and CloudFormation basics, modules, state management, CI/CD for infrastructure, and policy as code.",
+      "icon": "📜"
+    },
+    {
+      "id": "ch10",
+      "number": 10,
+      "title": "Hands-On Projects & Decision Frameworks",
+      "file": "ch10-projects.html",
+      "description": "Two complete projects with decision-making guidance: a simple cloud data lake and an advanced end-to-end pipeline with lakehouse architecture.",
+      "icon": "🎯"
+    }
+  ]
+}

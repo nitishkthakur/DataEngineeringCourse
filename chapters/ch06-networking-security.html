@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Networking, VPC &amp; Security in AWS — Cloud Data Engineering with AWS</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+  <button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+  <div class="sidebar-overlay"></div>
+
+  <nav class="sidebar">
+    <div class="sidebar-header"><a href="../index.html" class="sidebar-logo"><div class="sidebar-logo-icon">DE</div><div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div></a></div>
+    <div class="sidebar-nav">
+      <div class="sidebar-section-label">Course</div>
+      <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+      <div class="sidebar-section-label">Chapters</div>
+      <a href="ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+      <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 &amp; Data Formats</a>
+      <a href="ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute — EC2, EMR &amp; Scaling</a>
+      <a href="ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+      <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse &amp; Dremio</a>
+      <a href="ch06-networking-security.html" class="sidebar-link active"><span class="sidebar-link-number">6</span>Networking, VPC &amp; Security</a>
+      <a href="ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+      <a href="ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless &amp; Managed Services</a>
+      <a href="ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+      <a href="ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects &amp; Decision Frameworks</a>
+    </div>
+    <div class="sidebar-progress"><div class="sidebar-progress-label">Course progress</div><div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 60%"></div></div></div>
+  </nav>
+
+  <main class="main-content">
+    <div class="content-wrapper">
+
+      <div class="chapter-number">Chapter 6</div>
+      <h1>Networking, VPC &amp; Security in AWS</h1>
+
+      <p>So far in this course, you have launched EMR clusters, run PySpark jobs, and stored data in S3. But there is a critical piece we have glossed over: <strong>how do all these AWS resources actually talk to each other?</strong> How does your EMR cluster reach S3? How does your PySpark job connect to a Redshift database? And more importantly: <strong>who should be allowed to reach what?</strong> Can any EC2 instance read any S3 bucket? Can any user launch an EMR cluster? The answers to these questions live in two domains: <strong>networking</strong> (how things connect) and <strong>security</strong> (who is allowed to connect and to what).</p>
+
+      <p>This chapter is foundational. Networking and security are not optional extras for data engineers &mdash; they are requirements. If you cannot properly configure a VPC, your EMR clusters will fail to launch. If you do not understand IAM, your PySpark jobs will be denied access to S3. If you do not encrypt your data, you will fail compliance audits. Every production data platform depends on networking and security being done correctly. Let us build this knowledge from scratch.</p>
+
+      <!-- ===================== BEGINNER SECTION ===================== -->
+
+      <div class="difficulty-section beginner">
+        <span class="difficulty-badge beginner">Beginner</span>
+        <h2>What Is Networking?</h2>
+
+        <p>Think about a city. Buildings are connected by roads and highways. Some roads are public (anyone can drive on them). Some roads are private (only residents can enter). There are traffic lights that control flow, toll booths that collect fees, and police checkpoints that verify who is allowed through. The entire system of roads, intersections, signs, and rules is the city's <strong>network</strong>.</p>
+
+        <p>In the cloud, networking works the same way. Your AWS resources (EC2 instances, EMR clusters, RDS databases, S3 buckets) are the "buildings." The virtual roads connecting them are AWS's networking infrastructure. And the rules about who can travel where are your security configurations. Let us define the key terms.</p>
+
+        <div class="term-def" data-term="ip-address">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">IP Address</div>
+            <p class="term-def-desc">A unique numerical identifier assigned to every device on a network &mdash; like a street address for a building. IPv4 addresses look like <code>10.0.1.25</code> (four groups of numbers, 0-255 each). Every EC2 instance, every EMR node, and every database in your AWS environment has an IP address. Data is sent between devices by addressing it to the destination IP address.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="subnet">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Subnet</div>
+            <p class="term-def-desc">A subdivision of a larger network &mdash; like a neighborhood within a city. A subnet defines a range of IP addresses that all belong to the same logical group. Subnets can be <strong>public</strong> (accessible from the internet) or <strong>private</strong> (not directly accessible from the internet). In AWS, subnets live inside a VPC and correspond to an Availability Zone.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="router">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Router</div>
+            <p class="term-def-desc">A device (or software) that directs network traffic between different subnets and networks &mdash; like a traffic cop at an intersection. When your EMR cluster in a private subnet needs to reach S3, the router determines the path the data takes. AWS provides a virtual router automatically in every VPC via route tables.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="firewall">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Firewall</div>
+            <p class="term-def-desc">A security system that controls which network traffic is allowed to enter or leave a network &mdash; like a security checkpoint at a building entrance. Firewalls examine traffic and block anything that does not match the allowed rules. In AWS, firewalls are implemented as <strong>Security Groups</strong> (instance-level) and <strong>NACLs</strong> (subnet-level), which we will cover in detail.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="dns">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">DNS (Domain Name System)</div>
+            <p class="term-def-desc">The phonebook of the internet &mdash; a system that translates human-readable names (like <code>s3.us-east-1.amazonaws.com</code>) into IP addresses (like <code>52.216.20.109</code>). When your PySpark job reads from <code>s3://my-bucket/data/</code>, DNS resolves the S3 endpoint to an IP address so the network can route the request. AWS provides Route 53 as its DNS service, and VPCs have built-in DNS resolution.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="port">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Port</div>
+            <p class="term-def-desc">A numbered endpoint on a device that identifies a specific service or process &mdash; like a door number in an apartment building. IP addresses identify the building; ports identify which apartment. For example, SSH uses port 22, HTTP uses port 80, HTTPS uses port 443, and Spark's web UI uses port 8088. When you open a security group rule, you specify which port(s) to allow.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="protocol">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Protocol</div>
+            <p class="term-def-desc">A standardized set of rules for how data is formatted and transmitted over a network &mdash; like a language that both the sender and receiver must speak. The most common protocols are <strong>TCP</strong> (reliable, connection-oriented &mdash; used by SSH, HTTP, database connections), <strong>UDP</strong> (fast, connectionless &mdash; used by streaming and DNS), and <strong>ICMP</strong> (used by ping for diagnostics). Security group rules specify which protocol to allow.</p>
+          </div>
+        </div>
+
+        <h2>What Is a VPC?</h2>
+
+        <p>Now we arrive at the most important networking concept in AWS: the Virtual Private Cloud.</p>
+
+        <p>Imagine AWS's entire infrastructure as a massive, bustling city with millions of buildings (EC2 instances, S3 buckets, databases) owned by millions of different companies. Without any structure, it would be chaos. So AWS gives each company their own <strong>private, fenced-off campus</strong> within the city. You decide what buildings go inside your campus, who can enter, and how they connect to the outside world. Nobody from another company can see or access your campus unless you explicitly allow it. That private, fenced-off campus is your <span class="term-ref">VPC</span>.</p>
+
+        <div class="term-def" data-term="vpc">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">VPC (Virtual Private Cloud)</div>
+            <p class="term-def-desc">An isolated virtual network within AWS where you launch your resources (EC2 instances, EMR clusters, RDS databases). A VPC defines your private IP address range, creates subnets, configures route tables, and sets up security. Think of it as your own private data center within the AWS cloud &mdash; completely isolated from other AWS customers. Everything you build in AWS lives inside a VPC.</p>
+          </div>
+        </div>
+
+        <p>When you create an AWS account, AWS creates a <strong>default VPC</strong> in each region. This default VPC has a public subnet in each Availability Zone, an internet gateway, and a security group that allows all outbound traffic. For learning and development, the default VPC works fine. For production, you will always create custom VPCs with proper segmentation and security.</p>
+
+        <h3>Creating a VPC Step by Step</h3>
+
+        <p>Let us walk through creating a VPC in the AWS Console. This is something every data engineer should do at least once to understand the moving parts.</p>
+
+        <ol>
+          <li><strong>Open the VPC Console:</strong> In the AWS Management Console, go to Services &gt; VPC. This is the control panel for all your networking resources.</li>
+          <li><strong>Create the VPC:</strong> Click "Create VPC." Choose "VPC and more" to create the VPC along with subnets and other components in one step. Give it a name tag like <code>data-engineering-vpc</code>. Specify the IP address range using CIDR notation (we will explain CIDR in the Intermediate section). For now, use <code>10.0.0.0/16</code> &mdash; this gives you 65,536 IP addresses to work with.</li>
+          <li><strong>Choose Availability Zones:</strong> Select 2 or 3 AZs for high availability. For example, <code>us-east-1a</code> and <code>us-east-1b</code>.</li>
+          <li><strong>Create Subnets:</strong> AWS will create public and private subnets in each AZ. Public subnets have a route to the internet gateway; private subnets do not.</li>
+          <li><strong>Review and Create:</strong> Click "Create VPC." AWS provisions the VPC, subnets, route tables, internet gateway, and NAT gateway in one step.</li>
+        </ol>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>The "VPC and more" option in the AWS Console is the easiest way to create a properly configured VPC. It automatically creates public subnets, private subnets, NAT gateways, route tables, and an internet gateway. For production environments, you will likely use Infrastructure as Code (Terraform/CloudFormation) instead of the console, but the console is perfect for learning.</p>
+        </div>
+
+        <h2>Subnets: Public vs Private</h2>
+
+        <p>Every VPC is divided into subnets. A subnet is a subset of the VPC's IP address range, and it lives in exactly one Availability Zone. The critical distinction is between public and private subnets.</p>
+
+        <div class="term-def" data-term="public-subnet">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Public Subnet</div>
+            <p class="term-def-desc">A subnet that has a route to an Internet Gateway, meaning resources in it can be directly reached from the internet (if their security groups allow it). Public subnets are used for resources that must be accessible from the outside: load balancers, bastion hosts (jump servers for SSH), and NAT gateways. You would <strong>not</strong> put databases or data processing clusters in a public subnet.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="private-subnet">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Private Subnet</div>
+            <p class="term-def-desc">A subnet that does <strong>not</strong> have a direct route to an Internet Gateway. Resources in a private subnet cannot be reached from the internet and cannot reach the internet directly. Private subnets are where you place your sensitive workloads: databases, EMR clusters, application servers. If these resources need internet access (e.g., to download Python packages), they use a NAT Gateway in a public subnet as a proxy.</p>
+          </div>
+        </div>
+
+        <p>Why do data workloads need private subnets? Three reasons:</p>
+        <ol>
+          <li><strong>Security:</strong> Your EMR cluster processes sensitive data. You do not want it directly exposed to the internet where anyone could attempt to connect to it. Private subnets provide network-level isolation.</li>
+          <li><strong>Compliance:</strong> Regulations like HIPAA, PCI-DSS, and GDPR require that data processing systems are not directly accessible from the internet. Private subnets help meet this requirement.</li>
+          <li><strong>Control:</strong> By placing resources in private subnets, you control exactly how they access the internet (via NAT Gateway) and how users access them (via bastion host or VPN). No surprises.</li>
+        </ol>
+
+        <h3>How EMR Clusters Sit in Subnets</h3>
+
+        <p>When you launch an EMR cluster, you specify which VPC and subnet it should be placed in. EMR requires at least one private subnet. The master node and core/task nodes all run in the subnet you specify. EMR needs network access to S3 (to read/write data), to Glue (for the Data Catalog), and to CloudWatch (for logs). All of this access is handled through VPC endpoints or a NAT Gateway, not through direct internet access.</p>
+
+        <h2>Security Groups: Your Virtual Firewalls</h2>
+
+        <p>Now that you have a VPC and subnets, you need to control which network traffic is allowed to reach your resources. This is where <span class="term-ref">Security Groups</span> come in.</p>
+
+        <div class="term-def" data-term="security-group">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Security Group</div>
+            <p class="term-def-desc">A virtual firewall that controls inbound and outbound traffic for an AWS resource (EC2 instance, EMR cluster, RDS database). Security groups are <strong>stateful</strong>: if you allow inbound traffic on port 22 (SSH), the response traffic is automatically allowed regardless of outbound rules. Security groups operate at the <strong>instance level</strong> (not subnet level) and you can attach multiple security groups to a single instance. By default, all inbound traffic is denied and all outbound traffic is allowed.</p>
+          </div>
+        </div>
+
+        <p>Think of a security group as the security guard at a building entrance. The guard has a list of who is allowed in (inbound rules) and a list of who is allowed out (outbound rules). If you are not on the inbound list, you cannot enter. The guard also remembers who came in and automatically lets them leave (stateful behavior).</p>
+
+        <h3>Creating a Security Group for an EMR Cluster</h3>
+
+        <p>Let us create a security group for an EMR cluster step by step:</p>
+
+        <ol>
+          <li><strong>Open the EC2 Console:</strong> Go to Services &gt; EC2 &gt; Security Groups. (Security groups are managed in the EC2 console even though they apply to EMR and other services.)</li>
+          <li><strong>Create Security Group:</strong> Click "Create security group." Name it <code>emr-cluster-sg</code>. Select your VPC (<code>data-engineering-vpc</code>).</li>
+          <li><strong>Add Inbound Rules:</strong>
+            <ul>
+              <li><strong>SSH (Port 22):</strong> Allow from your IP address only. This lets you SSH into the EMR master node for debugging. Source: <code>YOUR_IP/32</code></li>
+              <li><strong>Self-referencing rule:</strong> Allow all traffic from this security group itself. This lets all nodes in the EMR cluster communicate with each other. Source: <code>emr-cluster-sg</code> (reference the group itself)</li>
+            </ul>
+          </li>
+          <li><strong>Outbound Rules:</strong> Keep the default (allow all outbound traffic). EMR needs to reach S3, Glue, CloudWatch, and potentially external package repositories.</li>
+          <li><strong>Create:</strong> Click "Create security group."</li>
+        </ol>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Always use the self-referencing security group rule for EMR clusters. EMR nodes need to communicate with each other on many ports (Spark communication, YARN, HDFS). Instead of opening specific ports, allow all traffic from the same security group. This way, only the nodes within your cluster can talk to each other, and no external resource can reach them.</p>
+        </div>
+
+        <h2>NACLs: Network Access Control Lists</h2>
+
+        <p>In addition to security groups (instance-level), AWS provides NACLs (subnet-level). They are a second layer of network security.</p>
+
+        <div class="term-def" data-term="nacl">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">NACL (Network Access Control List)</div>
+            <p class="term-def-desc">A subnet-level firewall that controls inbound and outbound traffic for an entire subnet. Unlike security groups, NACLs are <strong>stateless</strong>: you must explicitly allow both inbound and outbound traffic (including response traffic). NACLs process rules in numbered order (lowest number first) and the first matching rule wins. By default, the default NACL allows all inbound and outbound traffic.</p>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Feature</th><th>Security Group</th><th>NACL</th></tr></thead>
+            <tbody>
+              <tr><td>Level</td><td>Instance (ENI)</td><td>Subnet</td></tr>
+              <tr><td>State</td><td>Stateful (return traffic auto-allowed)</td><td>Stateless (must explicitly allow return traffic)</td></tr>
+              <tr><td>Rule evaluation</td><td>All rules evaluated before deciding</td><td>Lowest numbered rule wins</td></tr>
+              <tr><td>Default behavior</td><td>Deny all inbound, allow all outbound</td><td>Default NACL allows all; custom NACL denies all</td></tr>
+              <tr><td>Allow/Deny</td><td>Allow rules only (no deny rules)</td><td>Both allow and deny rules</td></tr>
+              <tr><td>When data engineers care</td><td>Always &mdash; for every resource</td><td>When subnet-level restrictions are needed</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>For most data engineering workloads, <strong>security groups are sufficient</strong>. NACLs add an extra layer of defense for high-security environments (financial services, healthcare). The typical pattern: use NACLs to enforce subnet-level policies (e.g., "no traffic from the public subnet to the database subnet") and use security groups for instance-level policies (e.g., "only the bastion host can SSH into EMR").</p>
+
+        <h2>IAM Basics: Who Can Do What</h2>
+
+        <p>Networking controls which resources can talk to each other. <span class="term-ref">IAM</span> controls <strong>who</strong> (people and services) can do <strong>what</strong> (actions) on <strong>which</strong> resources. IAM is AWS's identity and access management system.</p>
+
+        <div class="term-def" data-term="iam">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">IAM (Identity and Access Management)</div>
+            <p class="term-def-desc">AWS's service for controlling access to AWS resources. IAM lets you create users, groups, roles, and policies that define who can do what. "Who" can be a person (IAM user) or a service (IAM role). "What" is defined by IAM policies &mdash; JSON documents that specify allowed or denied actions. IAM is free &mdash; you pay nothing for IAM itself, only for the resources that IAM-authorized users create.</p>
+          </div>
+        </div>
+
+        <h3>IAM Users, Groups, Roles, and Policies</h3>
+
+        <p><strong>IAM User:</strong> An identity that represents a person or application. A user has a name, credentials (password, access keys), and permissions (via attached policies). Example: <code>data-engineer-alice</code> with access keys for running PySpark scripts.</p>
+
+        <p><strong>IAM Group:</strong> A collection of IAM users. You attach policies to the group, and all users in the group inherit those permissions. Example: a <code>DataEngineers</code> group with policies for S3 read/write, EMR access, and Glue access.</p>
+
+        <p><strong>IAM Role:</strong> An identity that can be <em>assumed</em> by a user, application, or AWS service. Roles do not have permanent credentials. Instead, when a role is assumed, AWS generates temporary credentials. This is how AWS services access other services: an EMR cluster assumes a role to read S3, an EC2 instance assumes a role to write CloudWatch logs. Roles are the preferred way to grant permissions in AWS.</p>
+
+        <p><strong>IAM Policy:</strong> A JSON document that defines permissions. Policies specify the <strong>Action</strong> (what API calls are allowed), the <strong>Resource</strong> (which AWS resources the action applies to), and optionally the <strong>Effect</strong> (Allow or Deny) and <strong>Condition</strong> (when the policy applies).</p>
+
+        <h3>The Concept of "Assuming a Role"</h3>
+
+        <p>This is a critical concept that confuses many newcomers. Let us explain it with an analogy.</p>
+
+        <p>Imagine you are visiting a hospital. You are not a doctor, so you cannot enter the operating room. But if a doctor <strong>gives you a temporary badge</strong>, you can enter for a limited time. The badge has your photo and says "Visitor &mdash; OR Access &mdash; Expires in 2 hours." When the time is up, the badge stops working. You never became a doctor &mdash; you just temporarily had their access.</p>
+
+        <p>An IAM role works the same way. A role has permissions (like the doctor's badge). When an IAM user or AWS service <em>assumes</em> the role, they receive temporary credentials (the badge) that grant them the role's permissions for a limited time. When the credentials expire, they must re-assume the role. This is much safer than giving permanent credentials.</p>
+
+        <h3>Why EMR Needs an IAM Role to Read S3</h3>
+
+        <p>When you launch an EMR cluster and run a PySpark job that reads from S3, the EMR cluster needs permission to access S3. But the cluster itself is not a person &mdash; it does not have a username and password. Instead, the EMR cluster <em>assumes an IAM role</em> that grants it S3 access. This role is called the <strong>EMR service role</strong> (or EC2 instance profile). Let us walk through creating one.</p>
+
+        <h3>Creating an EMR Service Role Step by Step</h3>
+
+        <ol>
+          <li><strong>Open the IAM Console:</strong> Go to Services &gt; IAM &gt; Roles.</li>
+          <li><strong>Create Role:</strong> Click "Create role." For the trusted entity, select "AWS service" and then "EC2" (because EMR clusters run on EC2 instances). Click "Next."</li>
+          <li><strong>Attach Policies:</strong> Search for and attach these AWS managed policies:
+            <ul>
+              <li><code>AmazonS3FullAccess</code> &mdash; allows reading and writing S3 buckets (for production, use a custom policy that restricts to specific buckets)</li>
+              <li><code>AmazonGlueConsoleFullAccess</code> &mdash; allows access to the Glue Data Catalog</li>
+              <li><code>CloudWatchLogsFullAccess</code> &mdash; allows writing logs to CloudWatch</li>
+            </ul>
+          </li>
+          <li><strong>Name the Role:</strong> Give it a descriptive name like <code>emr-data-engineering-role</code>. Click "Create role."</li>
+          <li><strong>Use in EMR:</strong> When launching an EMR cluster, specify this role as the "EC2 instance profile." All EC2 instances in the cluster will assume this role and inherit its permissions.</li>
+        </ol>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>The <code>AmazonS3FullAccess</code> managed policy grants access to <strong>all</strong> S3 buckets in your account, which is too permissive for production. Always create custom policies that restrict access to the specific buckets your EMR jobs need. We will cover custom policy writing in the Intermediate section.</p>
+        </div>
+
+        <h2>Key Pairs for SSH</h2>
+
+        <p>When you launch an EMR cluster, you often need to SSH into the master node to debug jobs, view logs, or configure settings. SSH authentication uses a <span class="term-ref">key pair</span>.</p>
+
+        <div class="term-def" data-term="key-pair">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Key Pair</div>
+            <p class="term-def-desc">A pair of cryptographic keys used for SSH authentication: a <strong>public key</strong> (stored by AWS and placed on the EC2 instance) and a <strong>private key</strong> (downloaded to your local machine and kept secret). When you SSH into an EMR master node, you provide the private key to prove your identity. If anyone obtains your private key, they can SSH into your instances &mdash; so protect it like a password. Never commit it to Git.</p>
+          </div>
+        </div>
+
+        <p>Creating a key pair:</p>
+        <ol>
+          <li>Go to the EC2 Console &gt; Key Pairs.</li>
+          <li>Click "Create key pair." Give it a name like <code>emr-ssh-key</code>.</li>
+          <li>Choose RSA format and .pem format (for SSH on Mac/Linux).</li>
+          <li>Click "Create key pair." The private key file downloads automatically.</li>
+          <li>Move the key to <code>~/.ssh/</code> and set permissions: <code>chmod 400 ~/.ssh/emr-ssh-key.pem</code></li>
+          <li>When launching EMR, select this key pair. Then SSH with: <code>ssh -i ~/.ssh/emr-ssh-key.pem hadoop@MASTER_PUBLIC_DNS</code></li>
+        </ol>
+
+        <div class="callout danger">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Danger</div>
+          <p>If you lose the private key, you <strong>cannot</strong> SSH into your instances &mdash; there is no recovery mechanism. Store it securely. Also, never share your private key or commit it to version control. If a key is compromised, immediately delete the key pair in the AWS Console and create a new one.</p>
+        </div>
+
+      </div>
+
+      <!-- ===================== INTERMEDIATE SECTION ===================== -->
+
+      <div class="difficulty-section intermediate">
+        <span class="difficulty-badge intermediate">Intermediate</span>
+        <h2>VPC Deep Dive: CIDR Blocks and IP Addressing</h2>
+
+        <p>When you create a VPC, you must specify its IP address range using <span class="term-ref">CIDR</span> notation. Understanding CIDR is essential for planning your network.</p>
+
+        <div class="term-def" data-term="cidr">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">CIDR (Classless Inter-Domain Routing)</div>
+            <p class="term-def-desc">A notation for defining IP address ranges. CIDR looks like <code>10.0.0.0/16</code> &mdash; the IP address followed by a slash and a number (the "prefix length"). The prefix length determines how many IP addresses are in the range. A <code>/16</code> gives you 65,536 addresses. A <code>/24</code> gives you 256 addresses. A <code>/28</code> gives you 16 addresses. The larger the prefix number, the smaller the range. Think of it like a zip code: <code>/16</code> is a whole city, <code>/24</code> is a neighborhood, <code>/28</code> is a single street.</p>
+          </div>
+        </div>
+
+        <p>Here is a reference for common CIDR blocks:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>CIDR</th><th>Total IPs</th><th>Usable IPs (AWS reserves 5)</th><th>Use Case</th></tr></thead>
+            <tbody>
+              <tr><td>/16</td><td>65,536</td><td>65,531</td><td>VPC address range</td></tr>
+              <tr><td>/18</td><td>16,384</td><td>16,379</td><td>Large subnet (many EMR clusters)</td></tr>
+              <tr><td>/20</td><td>4,096</td><td>4,091</td><td>Medium subnet</td></tr>
+              <tr><td>/24</td><td>256</td><td>251</td><td>Small subnet (single EMR cluster)</td></tr>
+              <tr><td>/27</td><td>32</td><td>27</td><td>Tiny subnet (bastion host)</td></tr>
+              <tr><td>/28</td><td>16</td><td>11</td><td>Minimal subnet</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>AWS reserves 5 IP addresses in each subnet (the first 4 and the last 1) for networking purposes. So a /24 subnet with 256 addresses gives you only 251 usable addresses. Plan accordingly when sizing subnets for large EMR clusters.</p>
+        </div>
+
+        <h3>Planning IP Addressing for Data Workloads</h3>
+
+        <p>Here is a recommended IP plan for a data engineering VPC:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Subnet</th><th>Type</th><th>AZ</th><th>CIDR</th><th>Usable IPs</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>subnet-public-a</td><td>Public</td><td>us-east-1a</td><td>10.0.0.0/24</td><td>251</td><td>Bastion host, NAT Gateway, ALB</td></tr>
+              <tr><td>subnet-public-b</td><td>Public</td><td>us-east-1b</td><td>10.0.1.0/24</td><td>251</td><td>NAT Gateway (HA), ALB</td></tr>
+              <tr><td>subnet-private-emr-a</td><td>Private</td><td>us-east-1a</td><td>10.0.10.0/20</td><td>4,091</td><td>EMR clusters (need many nodes)</td></tr>
+              <tr><td>subnet-private-emr-b</td><td>Private</td><td>us-east-1b</td><td>10.0.20.0/20</td><td>4,091</td><td>EMR clusters (HA)</td></tr>
+              <tr><td>subnet-private-db-a</td><td>Private</td><td>us-east-1a</td><td>10.0.30.0/24</td><td>251</td><td>RDS, Redshift</td></tr>
+              <tr><td>subnet-private-db-b</td><td>Private</td><td>us-east-1b</td><td>10.0.31.0/24</td><td>251</td><td>RDS (standby), Redshift</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>VPC Architecture for Data Engineering</h2>
+
+        <p>Let us draw the full architecture of a properly designed VPC for data engineering workloads.</p>
+
+        <div class="arch-diagram">
+          <pre>
+  DATA ENGINEERING VPC ARCHITECTURE (10.0.0.0/16)
+  =================================================
+
+                        INTERNET
+                           |
+                  +--------+--------+
+                  |  Internet Gateway |
+                  +--------+--------+
+                           |
+  +----------------------------------------------------+
+  |  PUBLIC SUBNETS (us-east-1a: 10.0.0.0/24)          |
+  |  (us-east-1b: 10.0.1.0/24)                         |
+  |                                                     |
+  |  +-------------+   +-------------+   +-----------+  |
+  |  | Bastion     |   | NAT Gateway |   | ALB/      |  |
+  |  | Host        |   | (outbound   |   | Dremio    |  |
+  |  | (SSH jump)  |   |  proxy)     |   | Coordinator|  |
+  |  +-------------+   +-------------+   +-----------+  |
+  +----------------------------------------------------+
+          |                    |                |
+          | SSH only           | NAT traffic    | Internal
+          v                    v                v
+  +----------------------------------------------------+
+  |  PRIVATE SUBNETS - EMR (us-east-1a: 10.0.10.0/20) |
+  |  (us-east-1b: 10.0.20.0/20)                       |
+  |                                                     |
+  |  +-------------+   +-------------+                 |
+  |  | EMR Master  |   | EMR Core/   |                 |
+  |  | Node        |   | Task Nodes  |                 |
+  |  +-------------+   +-------------+                 |
+  |                                                     |
+  |  +-------------+   +-------------+                 |
+  |  | Dremio      |   | Dremio      |                 |
+  |  | Executors   |   | Executors   |                 |
+  |  +-------------+   +-------------+                 |
+  +----------------------------------------------------+
+          |                               |
+          v                               v
+  +----------------------------------------------------+
+  |  PRIVATE SUBNETS - DB (us-east-1a: 10.0.30.0/24)   |
+  |  (us-east-1b: 10.0.31.0/24)                       |
+  |                                                     |
+  |  +-------------+   +-------------+                 |
+  |  | RDS         |   | Redshift    |                 |
+  |  | PostgreSQL  |   | (warehouse) |                 |
+  |  +-------------+   +-------------+                 |
+  +----------------------------------------------------+
+
+  VPC ENDPOINTS (to S3, Glue, CloudWatch, KMS):
+  - S3 Gateway Endpoint: no NAT needed for S3 access
+  - Glue Interface Endpoint: private access to Glue catalog
+  - CloudWatch Interface Endpoint: private access for logs
+  - KMS Interface Endpoint: private access for encryption keys
+          </pre>
+        </div>
+
+        <h2>VPC Endpoints: Private Access to AWS Services</h2>
+
+        <p>When your EMR cluster in a private subnet needs to access S3, it has two options: (1) go through a NAT Gateway (which costs money and routes traffic through the internet), or (2) use a <span class="term-ref">VPC Endpoint</span> (which keeps traffic entirely within the AWS network and is often free or cheaper).</p>
+
+        <div class="term-def" data-term="vpc-endpoint">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">VPC Endpoint</div>
+            <p class="term-def-desc">A virtual connection that allows resources in a VPC to access AWS services without going through the internet. VPC endpoints keep traffic within the AWS network, improving security (no internet exposure) and often reducing costs (no NAT Gateway charges). There are two types: Gateway Endpoints and Interface Endpoints.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="gateway-endpoint">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Gateway Endpoint</div>
+            <p class="term-def-desc">A VPC endpoint that routes traffic to S3 or DynamoDB through a gateway in your route table. Gateway endpoints are <strong>free</strong> (no hourly charge, no data processing charge) and are configured by adding a route to your subnet's route table. This is the recommended way for EMR clusters to access S3.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="interface-endpoint">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Interface Endpoint</div>
+            <p class="term-def-desc">A VPC endpoint powered by AWS PrivateLink that creates an Elastic Network Interface (ENI) with a private IP in your subnet. Interface endpoints work for <strong>all AWS services</strong> (Glue, CloudWatch, KMS, Redshift, etc.), not just S3 and DynamoDB. They have an hourly charge and data processing charge, but keep all traffic off the internet. This is essential for high-security environments.</p>
+          </div>
+        </div>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Always use an S3 Gateway Endpoint for your data engineering VPC. It is free, it keeps S3 traffic within the AWS network, and it removes the dependency on a NAT Gateway for S3 access. Add Interface Endpoints for Glue, CloudWatch, and KMS in production environments where security requires no internet-bound traffic.</p>
+        </div>
+
+        <h2>NAT Gateway: Internet Access for Private Subnets</h2>
+
+        <p>Your EMR cluster in a private subnet needs to download Python packages from PyPI, access Docker images, or reach external APIs. Since private subnets have no direct internet access, they need a proxy. The <span class="term-ref">NAT Gateway</span> serves this purpose.</p>
+
+        <div class="term-def" data-term="nat-gateway">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">NAT Gateway</div>
+            <p class="term-def-desc">A managed AWS service that allows resources in private subnets to access the internet while preventing the internet from initiating connections to those resources. Think of it as a one-way door: your EMR cluster can reach out to download packages, but nobody from the internet can reach in. The NAT Gateway sits in a public subnet, and private subnets route internet-bound traffic through it. NAT Gateways charge an hourly fee (~$0.045/hour) plus per-GB data processing (~$0.045/GB).</p>
+          </div>
+        </div>
+
+        <p>How it works: your private subnet's route table has a rule that sends internet-bound traffic (0.0.0.0/0) to the NAT Gateway. The NAT Gateway, being in the public subnet, has a route to the Internet Gateway. It translates the private IP to its own public IP, forwards the request, receives the response, translates back, and returns it to the private instance.</p>
+
+        <h2>IAM Deep Dive: Policies for Data Engineers</h2>
+
+        <p>Now let us go deeper into IAM and learn how to write custom policies &mdash; a critical skill for data engineers.</p>
+
+        <h3>IAM Policy Structure</h3>
+
+        <p>An IAM policy is a JSON document with four key elements:</p>
+
+        <pre><code class="language-json">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:ListBucket"],
+      "Resource": [
+        "arn:aws:s3:::my-data-lake",
+        "arn:aws:s3:::my-data-lake/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    }
+  ]
+}</code></pre>
+
+        <ul>
+          <li><strong>Effect:</strong> <code>Allow</code> or <code>Deny</code>. Deny always wins &mdash; if any policy denies access, it is denied regardless of any Allow.</li>
+          <li><strong>Action:</strong> The AWS API calls that are allowed or denied. Example: <code>s3:GetObject</code> (read an object), <code>elasticmapreduce:RunJobFlow</code> (launch an EMR cluster).</li>
+          <li><strong>Resource:</strong> The AWS resource(s) the action applies to, specified by ARN (Amazon Resource Name). Example: <code>arn:aws:s3:::my-data-lake/*</code> means all objects in the <code>my-data-lake</code> bucket.</li>
+          <li><strong>Condition:</strong> Optional constraints on when the policy applies. Example: only allow access from a specific IP range, only during business hours, only with MFA authentication.</li>
+        </ul>
+
+        <h3>Custom Policy for Data Engineers</h3>
+
+        <p>Here is a realistic custom policy for a data engineer who needs to work with S3, EMR, and Glue:</p>
+
+        <pre><code class="language-json">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "S3ReadDataLake",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:ListBucket"
+      ],
+      "Resource": [
+        "arn:aws:s3:::company-data-lake",
+        "arn:aws:s3:::company-data-lake/*"
+      ]
+    },
+    {
+      "Sid": "S3WriteCuratedZone",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject",
+        "s3:PutObjectAcl"
+      ],
+      "Resource": [
+        "arn:aws:s3:::company-data-lake/curated/*",
+        "arn:aws:s3:::company-data-lake/silver/*",
+        "arn:aws:s3:::company-data-lake/gold/*"
+      ]
+    },
+    {
+      "Sid": "EMRAccess",
+      "Effect": "Allow",
+      "Action": [
+        "elasticmapreduce:RunJobFlow",
+        "elasticmapreduce:DescribeCluster",
+        "elasticmapreduce:ListClusters",
+        "elasticmapreduce:TerminateClusters",
+        "elasticmapreduce:AddJobFlowSteps",
+        "elasticmapreduce:DescribeStep",
+        "elasticmapreduce:ListSteps"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-1"
+        }
+      }
+    },
+    {
+      "Sid": "GlueCatalogAccess",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase",
+        "glue:GetDatabases",
+        "glue:GetTable",
+        "glue:GetTables",
+        "glue:GetPartition",
+        "glue:BatchGetPartition",
+        "glue:CreateTable",
+        "glue:UpdateTable",
+        "glue:DeleteTable"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CloudWatchLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:us-east-1:*:*"
+    }
+  ]
+}</code></pre>
+
+        <h3>Managed Policies vs Inline Policies</h3>
+
+        <p><strong>Managed Policies:</strong> Standalone policies that can be attached to multiple users, groups, and roles. AWS provides many managed policies (like <code>AmazonS3ReadOnlyAccess</code>). You can also create your own customer managed policies. Managed policies are reusable and easier to maintain.</p>
+
+        <p><strong>Inline Policies:</strong> Policies embedded directly within a single user, group, or role. They are not reusable &mdash; they exist only for that one entity. Use inline policies for one-off permissions that should not be shared.</p>
+
+        <h3>IAM Instance Profiles for EMR/EC2</h3>
+
+        <p>An <strong>instance profile</strong> is a container for an IAM role that you attach to an EC2 instance (or EMR cluster). When you assign a role to an EMR cluster, you are actually assigning an instance profile. The instance profile allows the EC2 instances in the cluster to assume the role and receive its temporary credentials. Without an instance profile, your EMR cluster has no permissions to access S3, Glue, or any other AWS service.</p>
+
+        <h2>Data Encryption on AWS</h2>
+
+        <p>Encryption is a fundamental security requirement for data engineering workloads. You need to encrypt data <strong>at rest</strong> (when stored on disk) and <strong>in transit</strong> (when transmitted over the network).</p>
+
+        <div class="term-def" data-term="encryption-at-rest">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Encryption at Rest</div>
+            <p class="term-def-desc">Encrypting data while it is stored on disk or in object storage. When data is encrypted at rest, if someone physically accesses the storage media (or gains unauthorized access to S3), they cannot read the data without the encryption key. S3 supports server-side encryption (SSE) where AWS encrypts data before writing it to disk and decrypts it when you read it. You never handle the encryption/decryption &mdash; AWS does it transparently.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="encryption-in-transit">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Encryption in Transit</div>
+            <p class="term-def-desc">Encrypting data while it is being transmitted over a network &mdash; between your computer and S3, between EMR nodes, or between your application and a database. Encryption in transit uses TLS/SSL (Transport Layer Security) to create an encrypted tunnel. Without it, an attacker on the same network could intercept and read your data. All AWS service endpoints support TLS encryption by default.</p>
+          </div>
+        </div>
+
+        <h3>S3 Encryption Options</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Option</th><th>Who Manages Keys</th><th>Cost</th><th>Use Case</th></tr></thead>
+            <tbody>
+              <tr><td>SSE-S3</td><td>AWS (managed automatically)</td><td>Free</td><td>Default encryption. AWS handles everything. No control over keys.</td></tr>
+              <tr><td>SSE-KMS</td><td>AWS KMS (you control the key)</td><td>KMS key: $1/month + API calls</td><td>Production. You control key rotation, access, and auditing. Can revoke access by disabling the key.</td></tr>
+              <tr><td>SSE-C</td><td>You (customer-provided key)</td><td>Free (you manage key)</td><td>Rare. You provide the encryption key with each request. AWS uses it but does not store it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p><strong>Enabling S3 bucket encryption:</strong></p>
+
+        <pre><code class="language-bash"># Enable default encryption on an S3 bucket using SSE-KMS
+aws s3api put-bucket-encryption \
+  --bucket my-data-lake \
+  --server-side-encryption-configuration '{
+    "Rules": [
+      {
+        "ApplyServerSideEncryptionByDefault": {
+          "SSEAlgorithm": "aws:kms",
+          "KMSMasterKeyID": "arn:aws:kms:us-east-1:123456789012:key/abcd1234"
+        },
+        "BucketKeyEnabled": true
+      }
+    ]
+  }'</code></pre>
+
+        <h3>How EMR Encrypts Data</h3>
+
+        <p>EMR supports multiple encryption layers:</p>
+        <ul>
+          <li><strong>S3 encryption:</strong> When EMR reads from or writes to S3, it uses the bucket's encryption settings. If the bucket requires SSE-KMS, EMR uses the KMS key in the instance profile.</li>
+          <li><strong>Local disk encryption:</strong> EMR can encrypt data on the local SSDs attached to cluster nodes using Linux Unified Key Setup (LUKS). The encryption key is managed by KMS. This protects data in case a disk is improperly decommissioned.</li>
+          <li><strong>In-transit encryption:</strong> EMR can enable TLS encryption for data moving between cluster nodes (Spark shuffle, HDFS replication, etc.). This is important in multi-tenant environments.</li>
+        </ul>
+
+        <h2>AWS KMS: Key Management Service</h2>
+
+        <div class="term-def" data-term="kms">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">AWS KMS (Key Management Service)</div>
+            <p class="term-def-desc">A managed service for creating and controlling encryption keys used to encrypt data across AWS services. KMS provides a central key repository with audit logging (via CloudTrail), automatic key rotation, and fine-grained access control. When you use SSE-KMS for S3, KMS generates and stores the encryption key. Every use of the key is logged in CloudTrail, giving you a complete audit trail of who accessed which encrypted data and when.</p>
+          </div>
+        </div>
+
+        <p>Key concepts for data engineers:</p>
+        <ul>
+          <li><strong>Customer Managed Key (CMK):</strong> A KMS key that you create, own, and control. You decide who can use it, when it rotates, and when to delete it. This is what you use for production data.</li>
+          <li><strong>AWS Managed Key:</strong> A key created and managed by AWS for each service (e.g., <code>aws/s3</code> for S3, <code>aws/ebs</code> for EBS). You cannot control rotation or access policies for these keys.</li>
+          <li><strong>Key Policy:</strong> An IAM-style policy attached to the CMK that controls who can use the key. Even if a user has S3 read access, they cannot decrypt SSE-KMS encrypted objects unless the key policy also allows them.</li>
+          <li><strong>Key Rotation:</strong> KMS can automatically rotate your CMK every year. The old key is still available for decryption, but new encryption uses the new key. This is a security best practice.</li>
+        </ul>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Use SSE-KMS with a customer-managed CMK for all production S3 buckets. This gives you: (1) control over who can decrypt data, (2) an audit trail in CloudTrail of every key usage, (3) the ability to revoke access by disabling the key, and (4) automatic key rotation for forward secrecy. The cost is minimal ($1/month per key) compared to the security value.</p>
+        </div>
+
+        <h2>S3 Bucket Policies and IAM Policies</h2>
+
+        <p>There are two ways to control access to S3: IAM policies (attached to users/roles) and bucket policies (attached to buckets). How do they interact?</p>
+
+        <p><strong>IAM policies</strong> control what a principal (user or role) can do across all S3 buckets. <strong>Bucket policies</strong> control what principals can do on a specific bucket. Both are evaluated together:</p>
+        <ul>
+          <li>If either policy explicitly <strong>Denies</strong> access, it is denied (Deny wins).</li>
+          <li>If either policy explicitly <strong>Allows</strong> access (and neither denies), it is allowed.</li>
+          <li>If neither policy explicitly allows, it is denied (implicit deny).</li>
+        </ul>
+
+        <p>When to use bucket policies:</p>
+        <ul>
+          <li><strong>Cross-account access:</strong> Grant another AWS account access to your bucket. IAM policies cannot grant cross-account access; bucket policies can.</li>
+          <li><strong>Enforce encryption:</strong> A bucket policy can deny any upload that does not use SSE-KMS, ensuring all data is encrypted with your CMK.</li>
+          <li><strong>VPC endpoint restrictions:</strong> A bucket policy can deny access from any source except a specific VPC endpoint, ensuring traffic never goes over the internet.</li>
+        </ul>
+
+        <pre><code class="language-json">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyUnencryptedObjectUploads",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::my-data-lake/*",
+      "Condition": {
+        "StringNotEquals": {
+          "s3:x-amz-server-side-encryption": "aws:kms"
+        }
+      }
+    },
+    {
+      "Sid": "DenyAccessNotViaVPCEndpoint",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::my-data-lake",
+        "arn:aws:s3:::my-data-lake/*"
+      ],
+      "Condition": {
+        "StringNotEquals": {
+          "aws:SourceVpce": "vpce-1a2b3c4d"
+        }
+      }
+    }
+  ]
+}</code></pre>
+
+        <h2>CloudTrail: Audit Logging</h2>
+
+        <div class="term-def" data-term="cloudtrail">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">AWS CloudTrail</div>
+            <p class="term-def-desc">A service that records AWS API calls and events across your account, creating an audit trail of who did what and when. Every time someone launches an EMR cluster, reads an S3 object, modifies an IAM policy, or creates a KMS key, CloudTrail logs the event. CloudTrail is enabled by default (management events are free for 90 days). For production, configure a Trail that delivers logs to S3 for long-term retention and analysis.</p>
+          </div>
+        </div>
+
+        <p>Why data teams need CloudTrail:</p>
+        <ul>
+          <li><strong>Compliance:</strong> Regulations like HIPAA, SOC2, and GDPR require audit trails of data access. CloudTrail provides this automatically.</li>
+          <li><strong>Incident investigation:</strong> If data is accidentally deleted or a bucket is misconfigured, CloudTrail shows exactly who made the change and when.</li>
+          <li><strong>Security monitoring:</strong> Feed CloudTrail logs into a SIEM (Security Information and Event Management) system to detect anomalous access patterns (e.g., a user who has never accessed S3 suddenly downloads terabytes).</li>
+        </ul>
+
+        <pre><code class="language-bash"># Create a CloudTrail that logs all data events (S3 object-level access)
+aws cloudtrail create-trail \
+  --name data-engineering-trail \
+  --s3-bucket-name cloudtrail-logs-bucket \
+  --is-multi-region-trail \
+  --include-global-services
+
+# Enable data event logging for S3 (logs every GetObject, PutObject, etc.)
+aws cloudtrail put-event-selectors \
+  --trail-name data-engineering-trail \
+  --event-selectors '[
+    {
+      "ReadWriteType": "All",
+      "IncludeManagementEvents": true,
+      "DataResources": [
+        {
+          "Type": "AWS::S3::Object",
+          "Values": ["arn:aws:s3:::my-data-lake/*"]
+        }
+      ]
+    }
+  ]'</code></pre>
+
+      </div>
+
+      <!-- ===================== ADVANCED SECTION ===================== -->
+
+      <div class="difficulty-section advanced">
+        <span class="difficulty-badge advanced">Advanced</span>
+        <h2>VPC Peering: Connecting Two VPCs</h2>
+
+        <p>As organizations grow, they often have multiple VPCs: one for data engineering, one for analytics, one for production applications. But resources in different VPCs cannot communicate by default. <span class="term-ref">VPC Peering</span> solves this.</p>
+
+        <div class="term-def" data-term="vpc-peering">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">VPC Peering</div>
+            <p class="term-def-desc">A networking connection between two VPCs that enables traffic to flow between them using private IP addresses. Peered VPCs behave as if they are on the same network. Instances in either VPC can communicate as if they were in the same network. VPC peering can work across different AWS accounts and across different regions. Peering is not transitive: if VPC A is peered with VPC B, and VPC B is peered with VPC C, A cannot reach C through B.</p>
+          </div>
+        </div>
+
+        <p>Use case: Your data engineering VPC needs to read data from a production application VPC's RDS database. Instead of exposing the database to the internet, you create a VPC peering connection. The PySpark jobs in the data engineering VPC can now reach the RDS instance in the application VPC using its private IP address.</p>
+
+        <div class="arch-diagram">
+          <pre>
+  VPC PEERING: Data Engineering VPC &lt;---&gt; Application VPC
+  ========================================================
+
+  +---------------------------+     +---------------------------+
+  | DATA ENGINEERING VPC      |     | APPLICATION VPC           |
+  | 10.0.0.0/16              |     | 10.1.0.0/16              |
+  |                           |     |                           |
+  |  +-----+  +-----+        |     |        +-----+  +-----+  |
+  |  | EMR |  |Dremio|       | &lt;--PEER--&gt;   | RDS |  | EC2 |   |
+  |  +-----+  +-----+        |     |        +-----+  +-----+  |
+  |                           |     |                           |
+  +---------------------------+     +---------------------------+
+
+  Flow:
+  1. Create peering connection request from Data Eng VPC
+  2. Accept the request in Application VPC
+  3. Update route tables in both VPCs to route traffic through peering
+  4. EMR can now reach RDS at 10.1.x.x (private IP)
+  5. No internet traffic, no NAT Gateway needed
+          </pre>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>VPC peering requires that the two VPCs have <strong>non-overlapping CIDR blocks</strong>. If both VPCs use <code>10.0.0.0/16</code>, peering cannot be created because routing would be ambiguous. Plan your IP addressing carefully to avoid conflicts. This is why a central IP address management strategy is important as your organization grows.</p>
+        </div>
+
+        <h2>Transit Gateway: Hub-and-Spoke Networking</h2>
+
+        <p>VPC peering works well for a few VPCs, but it does not scale. With 10 VPCs, you need 45 peering connections (n*(n-1)/2). With 20 VPCs, that is 190 connections. <span class="term-ref">Transit Gateway</span> simplifies this with a hub-and-spoke model.</p>
+
+        <div class="term-def" data-term="transit-gateway">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Transit Gateway</div>
+            <p class="term-def-desc">A network transit hub that connects multiple VPCs and VPNs through a central gateway. Instead of peering every VPC to every other VPC (mesh topology), each VPC connects to the Transit Gateway (hub-and-spoke). The Transit Gateway routes traffic between connected VPCs. It supports transitive routing: if VPC A and VPC C are both connected to the Transit Gateway, they can communicate even though they are not directly peered. Transit Gateway is essential for enterprise data architectures with many VPCs.</p>
+          </div>
+        </div>
+
+        <div class="arch-diagram">
+          <pre>
+  TRANSIT GATEWAY (Hub-and-Spoke)
+  ================================
+
+              +------------------+
+              |                  |
+              |  Transit Gateway |
+              |    (Central Hub) |
+              |                  |
+              +--------+---------+
+                       |
+       +---------------+---------------+---------------+
+       |               |               |               |
+  +----+----+   +-----+----+   +-----+----+   +-----+----+
+  | Data    |   | Analytics |   | Prod     |   | Dev      |
+  | Eng VPC |   | VPC       |   | App VPC  |   | VPC      |
+  +---------+   +-----------+   +----------+   +----------+
+
+  Benefits:
+  - Each VPC connects once to the Transit Gateway (not to every other VPC)
+  - Transitive routing: any VPC can reach any other VPC through the hub
+  - Central routing policies: control which VPCs can communicate
+  - Scales to thousands of VPCs
+  - Supports VPN and Direct Connect for on-premises connectivity
+          </pre>
+        </div>
+
+        <h2>AWS PrivateLink: Private Access Without VPC Peering</h2>
+
+        <div class="term-def" data-term="privatelink">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">AWS PrivateLink</div>
+            <p class="term-def-desc">A technology that provides private connectivity between VPCs, AWS services, and on-premises applications without exposing traffic to the internet. With PrivateLink, you create VPC Interface Endpoints powered by PrivateLink to access services privately. This is the underlying technology for Interface VPC Endpoints. PrivateLink is also used to share your own services across VPCs privately.</p>
+          </div>
+        </div>
+
+        <p>Use case: Your data engineering VPC needs to access a Redshift cluster in the analytics VPC. Instead of VPC peering (which requires non-overlapping CIDRs and route table updates), you can use PrivateLink to expose Redshift as a private service that the data engineering VPC accesses through an interface endpoint.</p>
+
+        <h2>AWS Organizations and SCPs</h2>
+
+        <p>As your organization grows to multiple AWS accounts, you need centralized control over what actions are permitted. <span class="term-ref">AWS Organizations</span> provides this through <span class="term-ref">Service Control Policies</span>.</p>
+
+        <div class="term-def" data-term="aws-organizations">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">AWS Organizations</div>
+            <p class="term-def-desc">An AWS service for managing multiple AWS accounts from a central location. Organizations lets you group accounts into organizational units (OUs), apply policies across accounts, consolidate billing, and automate account creation. For data teams, this means you can have separate accounts for dev, staging, and production, each with their own VPCs and security boundaries, managed centrally.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="scp">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">SCP (Service Control Policy)</div>
+            <p class="term-def-desc">A policy in AWS Organizations that specifies the maximum permissions for member accounts. SCPs act as permission boundaries: even if an IAM user has <code>s3:*</code> permissions, if the SCP attached to their account denies S3 access, they cannot access S3. SCPs are like a ceiling on permissions &mdash; they can only restrict, never grant. Use SCPs to enforce organization-wide guardrails: "No account may launch EC2 instances in regions outside us-east-1" or "No account may disable CloudTrail."</p>
+          </div>
+        </div>
+
+        <p>Example SCP that enforces security guardrails:</p>
+
+        <pre><code class="language-json">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DenyUnapprovedRegions",
+      "Effect": "Deny",
+      "NotAction": [
+        "cloudfront:*",
+        "iam:*",
+        "route53:*",
+        "support:*"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": [
+            "us-east-1",
+            "us-east-2"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyDisablingCloudTrail",
+      "Effect": "Deny",
+      "Action": [
+        "cloudtrail:DeleteTrail",
+        "cloudtrail:StopLogging",
+        "cloudtrail:UpdateTrail"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "RequireEncryptionForS3",
+      "Effect": "Deny",
+      "Action": "s3:PutObject",
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "s3:x-amz-server-side-encryption": "aws:kms"
+        }
+      }
+    }
+  ]
+}</code></pre>
+
+        <h2>Row-Level and Column-Level Security in the Data Lake</h2>
+
+        <p>In a data warehouse, row-level and column-level security is relatively straightforward (GRANT SELECT on specific columns, CREATE POLICY for row filtering). In a data lake on S3, it is more complex because S3 access control is at the object level, not the row or column level. Here is how to implement fine-grained security in the lake.</p>
+
+        <h3>AWS Lake Formation</h3>
+
+        <p>Lake Formation provides fine-grained access control on top of the Glue Data Catalog:</p>
+        <ul>
+          <li><strong>Column-level security:</strong> Grant access to specific columns only. The marketing team can see <code>customer_id</code> and <code>email</code> but not <code>ssn</code> or <code>credit_card</code>.</li>
+          <li><strong>Row-level security:</strong> Define filter expressions that restrict which rows a principal can see. A regional analyst sees only rows where <code>region = 'West'</code>.</li>
+          <li><strong>Tag-based access control:</strong> Tag columns with sensitivity levels (e.g., "PII", "CONFIDENTIAL") and grant access by tag rather than by column name.</li>
+        </ul>
+
+        <h3>Dremio Access Control</h3>
+
+        <p>Dremio provides its own security layer:</p>
+        <ul>
+          <li><strong>Column masking:</strong> Replace sensitive column values with masked versions. For example, show <code>***-**-1234</code> instead of the full SSN for analysts who need the column for joins but should not see the actual values.</li>
+          <li><strong>Row filtering:</strong> Apply WHERE-clause filters automatically based on the user's identity or group membership. The user writes <code>SELECT * FROM orders</code> but Dremio automatically adds <code>WHERE region = 'West'</code> for users in the West region group.</li>
+        </ul>
+
+        <h3>Delta Lake Column Masking</h3>
+
+        <p>Delta Lake (in Unity Catalog on Databricks) supports column masking natively. On open-source Delta Lake on AWS, you implement column masking by creating views that apply masking functions and granting access to the view instead of the base table.</p>
+
+        <h2>Data Governance and Compliance</h2>
+
+        <p>As a data engineer, you will encounter compliance requirements that dictate how data must be handled. Here are the most common ones.</p>
+
+        <div class="term-def" data-term="gdpr">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">GDPR (General Data Protection Regulation)</div>
+            <p class="term-def-desc">A European Union regulation that governs how personal data of EU citizens is collected, stored, processed, and deleted. Key requirements for data engineers: (1) data minimization &mdash; only collect data you need, (2) right to erasure &mdash; individuals can request deletion of their data, (3) data portability &mdash; individuals can request their data in a portable format, (4) breach notification &mdash; report data breaches within 72 hours. On AWS, implement GDPR with encryption, access controls, data cataloging, and automated deletion workflows.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="hipaa">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">HIPAA (Health Insurance Portability and Accountability Act)</div>
+            <p class="term-def-desc">A US regulation that requires protection of health information (PHI &mdash; Protected Health Information). Key requirements: (1) encrypt all PHI at rest and in transit, (2) audit all access to PHI (CloudTrail + S3 access logs), (3) implement access controls (minimum necessary access), (4) sign Business Associate Agreements (BAAs) with AWS and any third-party vendors. AWS provides a BAA and HIPAA-eligible services (S3, Redshift, EMR are all eligible).</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="soc2">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">SOC 2 (Service Organization Control 2)</div>
+            <p class="term-def-desc">An auditing standard that evaluates how well a service organization manages data based on five "trust service criteria": Security, Availability, Processing Integrity, Confidentiality, and Privacy. SOC 2 compliance requires demonstrating controls for: access management, encryption, monitoring, incident response, and change management. Many B2B SaaS companies require SOC 2 compliance from their vendors. As a data engineer, ensure your data platform has proper access controls, encryption, audit logging, and monitoring to support SOC 2 audits.</p>
+          </div>
+        </div>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>Compliance is not optional. If your company handles EU personal data (GDPR), US health data (HIPAA), or processes data for SOC 2-certified clients, you <strong>must</strong> implement the required controls. Non-compliance can result in fines up to 4% of global revenue (GDPR) or $1.5 million per violation category per year (HIPAA). Build compliance into your architecture from day one &mdash; it is far more expensive to retrofit compliance later.</p>
+        </div>
+
+        <h2>Incident Response: When Data Is Compromised</h2>
+
+        <p>Despite your best efforts, security incidents can happen. A misconfigured S3 bucket exposes data publicly. An IAM access key is leaked on GitHub. An employee with excessive permissions accidentally drops a table. Here is what to do.</p>
+
+        <h3>Immediate Response Steps</h3>
+
+        <ol>
+          <li><strong>Identify the scope:</strong> Use CloudTrail to determine exactly what was accessed, by whom, and from where. Query: <code>aws cloudtrail lookup-events --lookup-attributes AttributeKey=ResourceName,AttributeValue=compromised-bucket</code></li>
+          <li><strong>Revoke access:</strong>
+            <ul>
+              <li>If an IAM access key is compromised: deactivate the key immediately. <code>aws iam update-access-key --access-key-id AKIA... --status Inactive</code></li>
+              <li>If an S3 bucket is public: change the bucket policy to deny all public access. <code>aws s3api put-public-access-block --bucket my-bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true</code></li>
+              <li>If an IAM user is compromised: delete the user or remove all attached policies.</li>
+            </ul>
+          </li>
+          <li><strong>Rotate encryption keys:</strong> If a KMS key may be compromised, schedule it for deletion and create a new key. Re-encrypt affected data with the new key.</li>
+          <li><strong>Notify stakeholders:</strong> Inform your security team, legal team, and affected customers. GDPR requires notification within 72 hours.</li>
+          <li><strong>Document and remediate:</strong> Record what happened, why, and what was done to fix it. Implement controls to prevent recurrence (SCP, bucket policies, security group restrictions).</li>
+        </ol>
+
+        <h2>Network Security Monitoring</h2>
+
+        <div class="term-def" data-term="vpc-flow-logs">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">VPC Flow Logs</div>
+            <p class="term-def-desc">A feature that captures information about the IP traffic going to and from network interfaces in your VPC. Flow logs record source IP, destination IP, source port, destination port, protocol, and whether the traffic was accepted or rejected by security groups/NACLs. Flow logs are stored in CloudWatch Logs or S3 for analysis. They are essential for troubleshooting connectivity issues (why cannot my EMR cluster reach S3?) and for security forensics (which IP is scanning my VPC?).</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="guardduty">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">AWS GuardDuty</div>
+            <p class="term-def-desc">A managed threat detection service that continuously monitors your AWS account for malicious activity and unauthorized behavior. GuardDuty analyzes CloudTrail events, VPC Flow Logs, and DNS logs using machine learning and threat intelligence feeds. It detects threats like: compromised EC2 instances (communicating with known malware C2 servers), unusual API calls (IAM credentials used from unusual locations), and S3 bucket enumeration (reconnaissance by attackers). GuardDuty costs ~$4/month per million events analyzed.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-bash"># Enable VPC Flow Logs for your data engineering VPC
+aws ec2 create-flow-logs \
+  --resource-ids vpc-0abc1234def56789 \
+  --resource-type VPC \
+  --traffic-type ALL \
+  --log-destination-type s3 \
+  --log-destination arn:aws:s3:::vpc-flow-logs-bucket/data-eng-vpc/
+
+# Enable GuardDuty in your account
+aws guardduty create-detector \
+  --enable \
+  --finding-publishing-frequency FIFTEEN_MINUTES</code></pre>
+
+        <h2>Security Automation</h2>
+
+        <p>Manual security is insufficient at scale. You need automated controls that detect and remediate issues without human intervention.</p>
+
+        <h3>AWS Config Rules</h3>
+
+        <p>AWS Config is a service that records the configuration of your AWS resources and evaluates them against desired configurations (rules). When a resource violates a rule, Config can trigger a remediation action.</p>
+
+        <pre><code class="language-bash"># Example: AWS Config rule that checks if S3 buckets have encryption enabled
+aws configservice put-config-rule \
+  --config-rule '{
+    "ConfigRuleName": "s3-bucket-encryption-required",
+    "Description": "Checks that S3 buckets have SSE-KMS encryption enabled",
+    "Scope": {
+      "ComplianceResourceTypes": ["AWS::S3::Bucket"]
+    },
+    "Source": {
+      "Owner": "AWS",
+      "SourceIdentifier": "S3_BUCKET_SERVER_SIDE_ENCRYPTION_ENABLED"
+    }
+  }'</code></pre>
+
+        <h3>Auto-Remediation with Lambda</h3>
+
+        <p>When Config detects a violation, it can trigger a Lambda function to automatically remediate the issue. For example, if a new S3 bucket is created without encryption, the Lambda function enables encryption on the bucket automatically.</p>
+
+        <pre><code class="language-python">import boto3
+import json
+
+def lambda_handler(event, context):
+    """Auto-remediate S3 buckets without encryption."""
+    s3 = boto3.client('s3')
+    config = boto3.client('config')
+
+    # Get the non-compliant resource from the Config event
+    invoking_event = json.loads(event['invokingEvent'])
+    resource_id = invoking_event['configurationItem']['resourceId']
+    bucket_name = resource_id  # For S3, resourceId is the bucket name
+
+    try:
+        # Enable SSE-KMS encryption on the bucket
+        s3.put_bucket_encryption(
+            Bucket=bucket_name,
+            ServerSideEncryptionConfiguration={
+                'Rules': [
+                    {
+                        'ApplyServerSideEncryptionByDefault': {
+                            'SSEAlgorithm': 'aws:kms',
+                            'KMSMasterKeyID': 'arn:aws:kms:us-east-1:123456789012:key/abcd1234'
+                        },
+                        'BucketKeyEnabled': True
+                    }
+                ]
+            }
+        )
+        print(f"Remediated: Enabled SSE-KMS encryption on bucket {bucket_name}")
+
+        # Also block all public access
+        s3.put_public_access_block(
+            Bucket=bucket_name,
+            PublicAccessBlockConfiguration={
+                'BlockPublicAcls': True,
+                'IgnorePublicAcls': True,
+                'BlockPublicPolicy': True,
+                'RestrictPublicBuckets': True
+            }
+        )
+        print(f"Remediated: Blocked public access on bucket {bucket_name}")
+
+    except Exception as e:
+        print(f"Failed to remediate bucket {bucket_name}: {str(e)}")
+        raise</code></pre>
+
+        <h3>Lambda for Security Events</h3>
+
+        <p>You can also use Lambda triggered by CloudWatch Events (now EventBridge) for real-time security automation. For example, trigger a Lambda function whenever a new IAM user is created to enforce password policies and MFA requirements, or whenever a security group is modified to verify it does not open sensitive ports.</p>
+
+        <h2>Decision Framework: Designing a Secure Data Platform on AWS</h2>
+
+        <p>Let us bring everything together with a comprehensive decision framework for designing a secure data platform.</p>
+
+        <div class="decision-framework">
+          <h3>Secure Data Platform Decision Framework</h3>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Layer</th><th>Security Control</th><th>AWS Service</th><th>Configuration</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Network</td><td>Isolation</td><td>VPC + Subnets</td><td>Private subnets for EMR, DB; public subnets only for bastion/NAT</td></tr>
+                <tr><td>Network</td><td>Traffic control (instance)</td><td>Security Groups</td><td>Self-referencing rule for EMR; SSH only from bastion; least-privilege ports</td></tr>
+                <tr><td>Network</td><td>Traffic control (subnet)</td><td>NACLs</td><td>Deny public-to-private-subnet traffic; allow only specific protocols</td></tr>
+                <tr><td>Network</td><td>Private AWS access</td><td>VPC Endpoints</td><td>S3 Gateway Endpoint (free); Glue/CloudWatch/KMS Interface Endpoints</td></tr>
+                <tr><td>Network</td><td>Internet egress</td><td>NAT Gateway</td><td>Only for required outbound (package downloads); minimize to reduce cost and attack surface</td></tr>
+                <tr><td>Network</td><td>Multi-VPC connectivity</td><td>Transit Gateway</td><td>Hub-and-spoke for enterprise; central routing policies</td></tr>
+                <tr><td>Identity</td><td>Authentication</td><td>IAM + SSO</td><td>MFA required; no long-lived access keys; use IAM Roles Anywhere or SSO</td></tr>
+                <tr><td>Identity</td><td>Authorization (AWS)</td><td>IAM Policies</td><td>Least-privilege policies; no wildcards in production; resource-level restrictions</td></tr>
+                <tr><td>Identity</td><td>Authorization (data)</td><td>Lake Formation + Dremio</td><td>Column/row-level security; tag-based access; defense-in-depth</td></tr>
+                <tr><td>Identity</td><td>Guardrails</td><td>SCPs (Organizations)</td><td>Deny unsafe regions, deny disabling CloudTrail, require encryption</td></tr>
+                <tr><td>Data</td><td>Encryption at rest</td><td>SSE-KMS (S3)</td><td>Customer-managed CMK; key rotation enabled; key policy restricts access</td></tr>
+                <tr><td>Data</td><td>Encryption in transit</td><td>TLS 1.2+</td><td>Enforce on all endpoints; EMR in-transit encryption for cluster traffic</td></tr>
+                <tr><td>Data</td><td>EMR local disk</td><td>LUKS + KMS</td><td>Enable EMR local disk encryption for sensitive data</td></tr>
+                <tr><td>Monitoring</td><td>Audit trail</td><td>CloudTrail</td><td>Multi-region trail; S3 data events; long-term retention in S3</td></tr>
+                <tr><td>Monitoring</td><td>Network monitoring</td><td>VPC Flow Logs</td><td>Log to S3/CloudWatch; analyze for anomalies</td></tr>
+                <tr><td>Monitoring</td><td>Threat detection</td><td>GuardDuty</td><td>Enable for all accounts; integrate with SIEM</td></tr>
+                <tr><td>Monitoring</td><td>Config compliance</td><td>AWS Config</td><td>Rules for encryption, public access, tagging; auto-remediation via Lambda</td></tr>
+                <tr><td>Response</td><td>Playbook</td><td>Runbooks + Lambda</td><td>Automated key rotation, access revocation, notification</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>Security is not a one-time setup &mdash; it is a continuous process. Regularly review your IAM policies (remove unused permissions), rotate encryption keys, audit security group rules (close unused ports), and test your incident response procedures. The best security architecture is one that is continuously validated and improved, not one that was set up once and forgotten.</p>
+        </div>
+
+        <p>As a data engineer, you do not need to be a security expert. But you <em>must</em> understand these concepts because you will be the one configuring VPCs for EMR clusters, writing IAM policies for PySpark jobs, and enabling encryption for S3 buckets. Security is everyone's responsibility in the cloud, and data engineers handle the most sensitive assets: the data itself.</p>
+
+      </div>
+
+      <!-- ===================== RESOURCES ===================== -->
+
+      <h2>Top 10 Resources</h2>
+
+      <div class="resources-grid">
+        <a href="https://docs.aws.amazon.com/vpc/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">1</div>
+          <div class="resource-card-title">AWS VPC Documentation</div>
+          <div class="resource-card-desc">Official documentation for Amazon Virtual Private Cloud, including subnets, route tables, and endpoints.</div>
+        </a>
+        <a href="https://docs.aws.amazon.com/iam/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">2</div>
+          <div class="resource-card-title">AWS IAM Documentation</div>
+          <div class="resource-card-desc">Complete reference for Identity and Access Management: users, groups, roles, policies, and best practices.</div>
+        </a>
+        <a href="https://aws.amazon.com/architecture/security-pillar/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">3</div>
+          <div class="resource-card-title">AWS Security Best Practices</div>
+          <div class="resource-card-desc">The security pillar of the AWS Well-Architected Framework with design principles and best practices.</div>
+        </a>
+        <a href="https://docs.aws.amazon.com/kms/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">4</div>
+          <div class="resource-card-title">AWS KMS Documentation</div>
+          <div class="resource-card-desc">Key Management Service documentation for creating, rotating, and managing encryption keys.</div>
+        </a>
+        <a href="https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints.html" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">5</div>
+          <div class="resource-card-title">AWS VPC Endpoints</div>
+          <div class="resource-card-desc">Documentation for Gateway and Interface VPC Endpoints for private AWS service access.</div>
+        </a>
+        <a href="https://docs.aws.amazon.com/lake-formation/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">6</div>
+          <div class="resource-card-title">AWS Lake Formation Security</div>
+          <div class="resource-card-desc">Fine-grained access control for data lakes: column-level and row-level security.</div>
+        </a>
+        <a href="https://docs.aws.amazon.com/awscloudtrail/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">7</div>
+          <div class="resource-card-title">AWS CloudTrail</div>
+          <div class="resource-card-desc">Audit logging for AWS API calls and data events with long-term retention in S3.</div>
+        </a>
+        <a href="https://docs.aws.amazon.com/guardduty/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">8</div>
+          <div class="resource-card-title">AWS GuardDuty</div>
+          <div class="resource-card-desc">Managed threat detection service using ML and threat intelligence for continuous monitoring.</div>
+        </a>
+        <a href="https://docs.aws.amazon.com/wellarchitected/latest/security-pillar/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">9</div>
+          <div class="resource-card-title">AWS Well-Architected Security Pillar</div>
+          <div class="resource-card-desc">Design principles and questions for building secure workloads on AWS.</div>
+        </a>
+        <a href="https://aws.amazon.com/blogs/security/" class="resource-card" target="_blank" rel="noopener noreferrer">
+          <div class="resource-card-number">10</div>
+          <div class="resource-card-title">AWS Security Blog</div>
+          <div class="resource-card-desc">Latest security announcements, best practices, and how-to guides from AWS security experts.</div>
+        </a>
+      </div>
+
+      <div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">How should I design a VPC for data engineering workloads on AWS?</p>
+<p class="qa-answer">For data engineering workloads, use a multi-AZ VPC with at least two private subnets and two public subnets across separate Availability Zones. Place EMR clusters, Glue jobs, and Redshift clusters in private subnets so they have no direct internet access. Use public subnets only for NAT Gateways and bastion hosts. Allocate a /16 CIDR block (e.g., 10.0.0.0/16) to allow room for subnets and VPC peering later. Create separate subnets for data processing (EMR, Glue) and data storage (Redshift, RDS) so you can apply different security groups and NACL rules to each tier. Enable VPC Flow Logs to a CloudWatch Logs group or S3 bucket for network auditing. For cross-account data sharing, use VPC peering or AWS Transit Gateway rather than exposing resources publicly.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is the difference between security groups and NACLs, and when should I use each?</p>
+<p class="qa-answer">Security groups are stateful, instance-level firewalls that allow return traffic automatically — if you allow inbound on port 443, the response is automatically allowed outbound. NACLs are stateless, subnet-level firewalls where you must explicitly allow both inbound and outbound traffic, including return traffic. Security groups support only allow rules (denies are implicit), while NACLs support both allow and deny rules with numbered priority ordering. Use security groups as your primary access control mechanism: assign a security group to each EMR cluster, Glue connection, and Redshift cluster with least-privilege rules. Use NACLs as a subnet-level defense-in-depth layer — for example, block all inbound traffic from specific known-bad IP ranges at the NACL level, and restrict egress to only necessary destinations. In practice, most data teams manage security groups heavily and leave NACLs at their default (allow all) unless they have specific compliance requirements.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do IAM roles for EMR work, and what is the principle of least privilege?</p>
+<p class="qa-answer">EMR uses two IAM roles: the EMR service role (EMR_DefaultRole) which the EMR service itself assumes to provision EC2 instances and manage resources, and the EC2 instance profile (EMR_EC2_DefaultRole) which the cluster's EC2 instances assume to access AWS resources like S3, DynamoDB, and CloudWatch. For least privilege, create custom roles instead of using the defaults. The EMR service role needs permissions for ec2:RunInstances, ec2:CreateTags, iam:PassRole (for the instance profile), and CloudWatch logging. The EC2 instance profile should be scoped to only the S3 buckets the cluster reads from or writes to — for example, restrict s3:GetObject and s3:PutObject to arn:aws:s3:::my-data-lake-raw/* and arn:aws:s3:::my-data-lake-processed/*. Never grant s3:* on all buckets. Also use resource tags and condition keys like s3:prefix to further restrict access. For auto-terminating clusters, use IAM roles for tasks (EMR 6.x with Lake Formation integration) to scope permissions per Spark job.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">When should I use VPC endpoints, and which type is appropriate for data workloads?</p>
+<p class="qa-answer">VPC endpoints allow your private-subnet resources to reach AWS services without traversing the public internet. There are two types: Gateway Endpoints (free, for S3 and DynamoDB) and Interface Endpoints (powered by AWS PrivateLink, hourly charge, for all other services). Use Gateway Endpoints for S3 and DynamoDB — they cost nothing and simply add a route in your route table pointing S3 or DynamoDB traffic through the endpoint. For data workloads, always create a Gateway Endpoint for S3 so your EMR clusters and Glue jobs can read/write to S3 without a NAT Gateway. Use Interface Endpoints for services like Glue API, Athena, KMS, CloudWatch Logs, and STS — these are critical for data pipelines running in private subnets. Without Interface Endpoints, your Glue jobs cannot call the Glue API to start crawlers, and your EMR cluster cannot write to CloudWatch. Each Interface Endpoint costs approximately $0.01/hour (~$7.30/month) per AZ, so create them only in the AZs where you have resources. Use a centralized VPC Endpoint service in a shared services account with VPC peering or Transit Gateway to avoid duplicating endpoints across accounts.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What encryption options does S3 offer, and when should I use SSE-KMS over SSE-S3?</p>
+<p class="qa-answer">S3 offers three server-side encryption options: SSE-S3 (default, free, uses S3-managed keys), SSE-KMS (uses AWS KMS customer-managed keys, $1.50/month per key plus $0.03 per 10,000 requests), and SSE-C (customer-provided keys, rare use case). Use SSE-S3 for general-purpose data lakes where compliance does not require key management — it is free, transparent, and zero-configuration. Use SSE-KMS when you need audit trail of who decrypted what (CloudTrail logs every kms:Decrypt call), when you need the ability to revoke access by disabling or deleting the KMS key (quarantine scenario), or when compliance frameworks like HIPAA, PCI-DSS, or SOC 2 require customer-managed encryption keys. For data engineering pipelines, a common pattern is SSE-S3 for raw/landing data and SSE-KMS for processed/curated data in the Gold layer. Be aware of KMS request quotas — the default is 5,500 requests per second per Region for symmetric keys. If your EMR job reads millions of small S3 objects encrypted with SSE-KMS, you may hit the KMS throttle limit. Use the S3 Bucket Key feature (reduces KMS API calls by up to 99%) to mitigate this for high-throughput workloads.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is a NAT Gateway, and how does it affect data pipeline costs?</p>
+<p class="qa-answer">A NAT Gateway allows resources in private subnets to initiate outbound connections to the internet while preventing inbound connections from the internet. This is needed when private-subnet resources must reach external APIs, download Python packages, or access AWS services without VPC endpoints. NAT Gateway pricing is significant: $0.045/hour per AZ (~$32.85/month per AZ) plus $0.045 per GB of data processed. For data pipelines that transfer terabytes through the NAT Gateway, this can cost hundreds or thousands of dollars per month. To minimize costs: (1) use VPC Gateway Endpoints for S3 and DynamoDB (free, no NAT Gateway traffic), (2) use VPC Interface Endpoints for high-traffic AWS services (fixed hourly cost, no per-GB charge), (3) deploy a single NAT Gateway in one AZ rather than one per AZ for non-production environments (accept the single-AZ risk), (4) use a self-managed NAT instance on a t3.medium (~$30/month) for development workloads instead of the managed NAT Gateway. For production, always use the managed NAT Gateway for reliability, but optimize by routing as much traffic as possible through VPC endpoints.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How should I use CloudTrail to monitor data pipeline security?</p>
+<p class="qa-answer">CloudTrail logs every API call made in your AWS account and is essential for security auditing and incident investigation. For data pipeline security, create a CloudTrail trail that logs to S3 with the following configuration: enable log file validation (SHA-256 hashing with digital signatures) so logs cannot be tampered with, enable CloudWatch Logs integration for real-time monitoring, and create a separate trail for data events on your critical S3 buckets (raw, processed, curated). Data events track every S3 GetObject, PutObject, DeleteObject call — this shows exactly who read or wrote data in your lake. Create CloudWatch metric filters and alarms for suspicious activity: a spike in s3:DeleteObject calls, IAM role assumption from unexpected IP addresses, or EMR cluster creation by unauthorized users. Use CloudTrail Lake (SQL query engine over CloudTrail events) for ad-hoc investigation — for example, "show me all KMS Decrypt calls for the past 7 days for the data-lake-key." Store CloudTrail logs in a separate security account with a bucket policy that denies deletion and a lifecycle rule that moves logs to Glacier after 90 days. Enable AWS Organizations trail to capture events across all accounts.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do I implement the principle of least privilege for a data engineering team?</p>
+<p class="qa-answer">Least privilege means granting only the permissions needed for a specific task and nothing more. For data engineering teams, implement it at multiple levels: (1) Use IAM roles instead of IAM users for all service-to-service access — each pipeline component (Glue job, EMR cluster, Lambda function) gets its own role scoped to only the resources it touches. (2) Use IAM policies with specific resource ARNs rather than wildcards — replace "Resource": "*" with "Resource": "arn:aws:s3:::team-data-lake-raw/*". (3) Use condition keys to add context: restrict S3 access by prefix (s3:prefix), restrict by VPC endpoint (aws:SourceVpce), restrict by time of day (aws:CurrentTime), or require MFA (aws:MultiFactorAuthPresent). (4) Use AWS IAM Access Analyzer to identify unused permissions — after 90 days of running, review the analyzer findings and remove any permissions that were never used. (5) Use permission boundaries for junior engineers — allow them to create IAM roles but only within a boundary that prevents granting admin access. (6) Implement Lake Formation for fine-grained data access: column-level permissions, row-level security, and cell-level filtering on Glue Data Catalog tables. (7) Audit continuously with CloudTrail and Config rules that flag overly permissive policies (e.g., any policy with s3:* on all resources).</p>
+</div>
+</div>
+
+      <!-- ===================== NAVIGATION ===================== -->
+
+      <div class="chapter-nav">
+        <a href="ch05-data-lakes-lakehouse.html" class="chapter-nav-prev">
+          <span class="chapter-nav-label">&larr; Previous</span>
+          <span class="chapter-nav-title">Data Lakes, Lakehouse &amp; Dremio</span>
+        </a>
+        <a href="ch07-pipeline-orchestration.html" class="chapter-nav-next">
+          <span class="chapter-nav-label">Next &rarr;</span>
+          <span class="chapter-nav-title">Pipeline Orchestration</span>
+        </a>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="ch05-data-lakes-lakehouse.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="ch07-pipeline-orchestration.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+  <script src="../js/navigation.js"></script>
+</body>
+</html>

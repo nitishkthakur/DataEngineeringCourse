@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data Pipeline Orchestration on AWS — Cloud Data Engineering with AWS</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+<button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+<div class="sidebar-overlay"></div>
+<nav class="sidebar">
+  <div class="sidebar-header">
+    <a href="../index.html" class="sidebar-logo">
+      <div class="sidebar-logo-icon">DE</div>
+      <div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div>
+    </a>
+  </div>
+  <div class="sidebar-nav">
+    <div class="sidebar-section-label">Course</div>
+    <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+    <div class="sidebar-section-label">Chapters</div>
+    <a href="ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+    <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 & Data Formats</a>
+    <a href="ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute — EC2, EMR & Scaling</a>
+    <a href="ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+    <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse & Dremio</a>
+    <a href="ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking, VPC & Security</a>
+    <a href="ch07-pipeline-orchestration.html" class="sidebar-link active"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+    <a href="ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless & Managed Services</a>
+    <a href="ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+    <a href="ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects & Decision Frameworks</a>
+  </div>
+  <div class="sidebar-progress">
+    <div class="sidebar-progress-label">Course progress</div>
+    <div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 70%"></div></div>
+  </div>
+</nav>
+<main class="main-content">
+<div class="content-wrapper">
+
+<div class="chapter-number">Chapter 7</div>
+<h1>Data Pipeline Orchestration on AWS</h1>
+<p class="chapter-subtitle">From manual scripts to automated, reliable, production-grade data pipelines</p>
+
+<div class="difficulty-section beginner">
+  <span class="difficulty-badge beginner">Beginner</span>
+
+  <h2>What Is Orchestration and Why Do Data Pipelines Need It?</h2>
+
+  <p>Imagine you are at a symphony concert. There are eighty musicians on stage, each playing a different instrument. Without a conductor, what happens? The violins start too early, the brass comes in late, the percussion rushes ahead, and the result is chaos. The conductor does not play any instrument. Instead, the conductor coordinates: who starts when, who gets louder, who pauses, who follows whom. The conductor ensures that every musician enters at exactly the right moment so the audience hears a coherent piece of music.</p>
+
+  <p>Data pipeline orchestration is the conductor for your data engineering symphony. You have extract jobs that pull data from APIs, PySpark transformations that clean and aggregate, load jobs that write to Redshift, data quality checks that validate the output, and notification steps that alert on failures. Without orchestration, you would run each of these steps manually, check that the previous step finished, and then kick off the next one. That works for two or three steps. It collapses entirely when you have dozens of interdependent tasks that must run every day at specific times in a specific order.</p>
+
+  <div class="term-def" data-term="orchestration">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Orchestration</div>
+      <p class="term-def-desc">The automated coordination, scheduling, and management of multiple interdependent tasks in a data pipeline. An orchestration system determines what tasks to run, in what order, when to retry on failure, and how to handle errors. It replaces manual "run step A, wait, run step B" workflows with reliable, automated execution.</p>
+    </div>
+  </div>
+
+  <p>Consider a real-world data pipeline you might build: every morning at 2 AM, your system must extract yesterday's transaction data from an S3 landing zone, run a PySpark job to clean and transform it, load the results into a Redshift data warehouse, run data quality checks, and send a Slack notification when it completes. If the PySpark job fails, you should not attempt the Redshift load. If the data quality check fails, you should alert the team instead of sending a "success" notification. This is orchestration: defining the steps, their dependencies, their error handling, and their scheduling in a single, automated system.</p>
+
+  <h2>Core Orchestration Concepts</h2>
+
+  <p>Before diving into specific tools, you need to understand the vocabulary of orchestration. These concepts are universal across Airflow, Step Functions, and every other orchestrator.</p>
+
+  <div class="term-def" data-term="dag">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">DAG (Directed Acyclic Graph)</div>
+      <p class="term-def-desc">A mathematical structure that represents a workflow as a set of nodes (tasks) connected by directed edges (dependencies) with no cycles (you cannot loop back). "Directed" means edges have a direction: task A must complete before task B starts. "Acyclic" means the flow never returns to a previous task. Data pipelines are always DAGs because you never want a pipeline to loop back and re-run a step it already completed in the same execution.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="task">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Task</div>
+      <p class="term-def-desc">A single unit of work in a pipeline. A task is one node in the DAG. Examples: "extract data from S3," "run PySpark transformation," "load to Redshift," "send notification." Each task should do one thing well. If a task does too much, split it into smaller tasks with clear dependencies.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="dependency">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Dependency</div>
+      <p class="term-def-desc">A relationship between two tasks where one task must complete before the other can begin. Task B depends on Task A means Task A must succeed before Task B starts. Dependencies are the edges in the DAG. Without dependencies, all tasks would run simultaneously, which is rarely what you want in a data pipeline.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="upstream">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Upstream</div>
+      <p class="term-def-desc">A task that must run before the current task. In "extract then transform," the extract task is upstream of the transform task. Data flows downstream, so upstream tasks produce the data that downstream tasks consume. Think of a river: the source is upstream, the mouth is downstream.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="downstream">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Downstream</div>
+      <p class="term-def-desc">A task that runs after the current task. In "transform then load," the load task is downstream of the transform task. Downstream tasks consume the output of upstream tasks. If an upstream task fails, all downstream tasks are skipped because they cannot run without the upstream output.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="idempotency">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Idempotency</div>
+      <p class="term-def-desc">A property of a task where running it once produces the same result as running it multiple times. An idempotent PySpark job that processes 2024-01-15 data will produce the exact same output whether it runs once, twice, or ten times. Idempotency is critical for orchestration because orchestrators retry failed tasks, and re-running a non-idempotent task can cause duplicate data or incorrect results.</p>
+    </div>
+  </div>
+
+  <div class="arch-diagram">
+    <pre>
+  A Simple Pipeline DAG
+
+  [extract_from_s3]
+         |
+         v
+  [transform_pyspark]
+         |
+         +-------> [quality_check] ---> [notify_success]
+         |                              |
+         v                              v
+  [load_to_redshift]              [notify_failure]
+
+  Dependencies:
+  - extract_from_s3 must succeed before transform_pyspark
+  - transform_pyspark must succeed before load_to_redshift
+  - transform_pyspark must succeed before quality_check
+  - quality_check passes -> notify_success
+  - quality_check fails -> notify_failure
+    </pre>
+  </div>
+
+  <div class="key-concept">
+    <h3>Why You Cannot Just Use Cron</h3>
+    <p>If you have used cron on your laptop to schedule Python scripts, you might wonder: why not just use cron for data pipelines? Cron can schedule tasks at specific times. The problem is that cron has no concept of dependencies, no retry logic, no error handling, no visibility into task status, and no way to skip downstream tasks when an upstream task fails. Cron fires and forgets. If your 2 AM cron job fails, cron does not know, does not retry, and does not alert you. You discover the failure at 9 AM when the business reports stale data. Orchestration systems solve all of these problems.</p>
+  </div>
+
+  <h2>Apache Airflow: The Industry Standard Orchestrator</h2>
+
+  <div class="term-def" data-term="apache-airflow">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Apache Airflow</div>
+      <p class="term-def-desc">An open-source platform to programmatically author, schedule, and monitor data workflows as DAGs. Created by Airbnb in 2014 and now an Apache Software Foundation project. Airflow lets you define pipelines as Python code, run them on a schedule, monitor their status through a web UI, retry on failure, and alert on problems. It is the most widely used orchestrator in data engineering, used by companies like Spotify, PayPal, and Airbnb.</p>
+    </div>
+  </div>
+
+  <p>Airflow has three core components that work together:</p>
+
+  <p><strong>The Scheduler.</strong> A background process that examines all your DAG definitions, determines which tasks need to run based on the schedule and dependencies, and queues them for execution. Think of it as the conductor's brain: it knows the score and tells each musician when to play.</p>
+
+  <p><strong>The Executor.</strong> The component that actually runs the tasks. The executor picks up queued tasks and executes them. Airflow supports multiple executor types: the SequentialExecutor (runs one task at a time, for development), the LocalExecutor (runs tasks in local processes), and the CeleryExecutor (distributes tasks across multiple worker machines for production). On AWS, the CeleryExecutor is most common for self-hosted Airflow, while MWAA uses its own managed executor.</p>
+
+  <p><strong>The Web Server.</strong> A Flask-based web UI that shows your DAGs, their run history, task status, logs, and lets you trigger or re-run tasks manually. This is where you spend most of your time when monitoring pipelines.</p>
+
+  <h3>Airflow DAG Concepts: Operators, Sensors, and Hooks</h3>
+
+  <div class="term-def" data-term="airflow-operator">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Operator</div>
+      <p class="term-def-desc">A template for a single task in Airflow. An operator defines what the task does. Airflow provides many built-in operators: PythonOperator (runs a Python function), BashOperator (runs a bash command), S3KeySensor (waits for a file in S3), EmrAddStepsOperator (submits a step to an EMR cluster), RedshiftSQLOperator (runs SQL on Redshift). Each task in your DAG uses one operator.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="airflow-sensor">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Sensor</div>
+      <p class="term-def-desc">A special type of Airflow operator that waits for a condition to be true before succeeding. Instead of performing an action, sensors check whether something has happened. Common sensors: S3KeySensor waits for a file to appear in S3, S3PrefixSensor waits for files matching a prefix, HttpSensor waits for an HTTP endpoint to return a specific response. Sensors are essential for event-driven pipelines where you do not know exactly when data will arrive.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="airflow-hook">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Hook</div>
+      <p class="term-def-desc">An Airflow interface to an external system. Hooks encapsulate the connection logic and authentication for services like S3, Redshift, EMR, and Slack. Operators use hooks internally to interact with external systems. You can also use hooks directly in PythonOperator tasks when you need fine-grained control. Think of hooks as the plumbing that connects Airflow to the outside world.</p>
+    </div>
+  </div>
+
+  <h3>Your First Airflow DAG: S3 to PySpark to Redshift</h3>
+
+  <p>Let us write a complete, realistic Airflow DAG for a data engineering pipeline. This DAG extracts raw data from S3, triggers a PySpark job on EMR to transform it, loads the result to Redshift, runs a quality check, and sends a notification. This is the kind of DAG you will write in production.</p>
+
+  <pre><code class="language-python">"""
+Daily transaction processing pipeline.
+Extracts raw CSV data from S3, transforms with PySpark on EMR,
+loads to Redshift, validates data quality, and notifies the team.
+"""
+from datetime import datetime, timedelta
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+from airflow.providers.amazon.aws.operators.emr import EmrAddStepsOperator
+from airflow.providers.amazon.aws.sensors.emr import EmrStepSensor
+from airflow.providers.amazon.aws.operators.redshift_sql import RedshiftSQLOperator
+from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
+from airflow.operators.email import EmailOperator
+
+# Default arguments applied to all tasks in the DAG
+default_args = {
+    "owner": "data-engineering",
+    "depends_on_past": False,       # Do not require previous DAG run to succeed
+    "email": ["data-team@company.com"],
+    "email_on_failure": True,
+    "email_on_retry": False,
+    "retries": 2,                    # Retry failed tasks up to 2 times
+    "retry_delay": timedelta(minutes=5),  # Wait 5 minutes between retries
+}
+
+# Define the DAG
+with DAG(
+    dag_id="daily_transaction_pipeline",
+    default_args=default_args,
+    description="Process daily transactions: S3 -> PySpark -> Redshift",
+    schedule_interval="0 2 * * *",   # Run at 2 AM UTC every day
+    start_date=datetime(2024, 1, 1),
+    catchup=False,                   # Do not backfill historical runs
+    tags=["etl", "transactions", "production"],
+) as dag:
+
+    # Task 1: Wait for the raw data file to arrive in S3
+    wait_for_data = S3KeySensor(
+        task_id="wait_for_raw_data",
+        bucket_name="my-data-lake-raw",
+        bucket_key="transactions/{{ ds }}/transactions.csv",
+        wildcard_match=False,
+        timeout=60 * 30,              # Wait up to 30 minutes for the file
+        poke_interval=60,             # Check every 60 seconds
+    )
+
+    # Task 2: Submit a PySpark step to an existing EMR cluster
+    spark_step_config = [
+        {
+            "Name": "transform_transactions",
+            "ActionOnFailure": "CONTINUE",
+            "HadoopJarStep": {
+                "Jar": "command-runner.jar",
+                "Args": [
+                    "spark-submit",
+                    "--deploy-mode", "cluster",
+                    "--conf", "spark.sql.parquet.writeLegacyFormat=true",
+                    "s3://my-scripts-bucket/transform_transactions.py",
+                    "--date", "{{ ds }}",
+                ],
+            },
+        }
+    ]
+
+    submit_spark_job = EmrAddStepsOperator(
+        task_id="submit_spark_transformation",
+        job_flow_id="j-2A3B4C5D6E7F",   # Pre-existing EMR cluster ID
+        steps=spark_step_config,
+        aws_conn_id="aws_default",
+    )
+
+    # Task 3: Wait for the PySpark step to complete
+    wait_for_spark = EmrStepSensor(
+        task_id="wait_for_spark_completion",
+        job_flow_id="j-2A3B4C5D6E7F",
+        step_id="{{ task_instance.xcom_pull(task_ids='submit_spark_transformation', key='return_value')[0] }}",
+        aws_conn_id="aws_default",
+    )
+
+    # Task 4: Load transformed data from S3 to Redshift using COPY command
+    load_to_redshift = RedshiftSQLOperator(
+        task_id="load_to_redshift",
+        redshift_conn_id="redshift_default",
+        sql="""
+            BEGIN;
+            DELETE FROM analytics.fact_transactions
+            WHERE tx_date = '{{ ds }}';
+
+            COPY analytics.fact_transactions (tx_id, tx_date, amount, customer_id, merchant_id)
+            FROM 's3://my-data-lake-processed/transactions/{{ ds }}/'
+            IAM_ROLE 'arn:aws:iam::123456789012:role/RedshiftCopyRole'
+            FORMAT AS PARQUET;
+            COMMIT;
+        """,
+    )
+
+    # Task 5: Run a data quality check using Python
+    def run_quality_check(**kwargs):
+        """Validate row counts and null percentages in Redshift."""
+        import psycopg2
+        conn = psycopg2.connect(
+            host="my-redshift-cluster.xxxxx.us-east-1.redshift.amazonaws.com",
+            port=5439,
+            dbname="analytics",
+            user="airflow_user",
+            password="***",
+        )
+        cursor = conn.cursor()
+
+        execution_date = kwargs["ds"]
+
+        # Check 1: Row count should be greater than zero
+        cursor.execute(f"""
+            SELECT COUNT(*) FROM analytics.fact_transactions
+            WHERE tx_date = '{execution_date}'
+        """)
+        row_count = cursor.fetchone()[0]
+        if row_count == 0:
+            raise ValueError(f"Data quality check failed: 0 rows for {execution_date}")
+
+        # Check 2: Null percentage on critical columns should be below 5%
+        cursor.execute(f"""
+            SELECT
+                AVG(CASE WHEN customer_id IS NULL THEN 1 ELSE 0 END) as null_pct
+            FROM analytics.fact_transactions
+            WHERE tx_date = '{execution_date}'
+        """)
+        null_pct = cursor.fetchone()[0]
+        if null_pct > 0.05:
+            raise ValueError(f"Data quality check failed: {null_pct:.2%} null customer_ids for {execution_date}")
+
+        print(f"Quality check passed: {row_count} rows, {null_pct:.2%} null rate")
+        cursor.close()
+        conn.close()
+
+    quality_check = PythonOperator(
+        task_id="data_quality_check",
+        python_callable=run_quality_check,
+    )
+
+    # Task 6: Notify the team on success
+    notify_success = EmailOperator(
+        task_id="notify_success",
+        to="data-team@company.com",
+        subject="Pipeline Success: daily_transaction_pipeline {{ ds }}",
+        html_content="The daily transaction pipeline completed successfully for {{ ds }}.",
+    )
+
+    # Define dependencies (the DAG structure)
+    wait_for_data >> submit_spark_job >> wait_for_spark >> load_to_redshift >> quality_check >> notify_success</code></pre>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>Notice the <code>{{ ds }}</code> syntax in the DAG code. These are Airflow Jinja templates. Airflow replaces <code>{{ ds }}</code> with the logical execution date in YYYY-MM-DD format. This means each DAG run automatically processes the correct date's data without any manual date parameters. Other useful templates: <code>{{ ds_nodash }}</code> (20240115), <code>{{ ts }}</code> (full timestamp), <code>{{ data_interval_start }}</code>, <code>{{ data_interval_end }}</code>.</p>
+  </div>
+
+  <h2>AWS Step Functions: Visual Workflow Orchestration</h2>
+
+  <div class="term-def" data-term="aws-step-functions">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Step Functions</div>
+      <p class="term-def-desc">A serverless orchestration service that lets you coordinate multiple AWS services into serverless workflows using state machines. Step Functions provides a visual interface to design and monitor workflows. Each step in a Step Functions workflow is a "state," and transitions between states define the flow. Step Functions manages retry logic, error handling, and parallel execution natively. You define workflows in JSON using the Amazon States Language (ASL).</p>
+    </div>
+  </div>
+
+  <p>Step Functions takes a fundamentally different approach from Airflow. Where Airflow defines workflows as Python code (DAGs), Step Functions defines workflows as JSON state machines. Where Airflow has operators, Step Functions has states. Where Airflow runs a scheduler process constantly, Step Functions is fully serverless with no infrastructure to manage. Let us define the key concepts.</p>
+
+  <div class="term-def" data-term="state-machine">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">State Machine</div>
+      <p class="term-def-desc">The complete workflow definition in Step Functions. A state machine contains all the states (steps), the transitions between them, the input/output processing, and the error handling rules. You define a state machine in JSON using the Amazon States Language. Once created, you can execute the state machine multiple times, each execution being independent with its own input and status.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="state">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">State</div>
+      <p class="term-def-desc">A single step in a Step Functions state machine. Each state can perform work (Task state), make a decision (Choice state), wait for a duration (Wait state), end the workflow (Succeed/Fail state), or run steps in parallel (Parallel/Map state). States are the building blocks of your workflow, analogous to Airflow tasks.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="transition">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Transition</div>
+      <p class="term-def-desc">The movement from one state to the next in a state machine. Each state (except terminal states like Succeed or Fail) has a "Next" field that specifies which state runs after it. In a Choice state, transitions are conditional: different conditions lead to different next states. Transitions are the equivalent of Airflow dependencies.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="aws-lambda">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Lambda</div>
+      <p class="term-def-desc">A serverless compute service that runs your code in response to events without provisioning or managing servers. You upload your code (Python, Node.js, Java, and more), and Lambda runs it when triggered. You pay only for the compute time consumed. Lambda functions are commonly used in Step Functions workflows for lightweight data processing tasks like validation, transformation, or triggering other AWS services. Maximum execution time is 15 minutes per invocation.</p>
+    </div>
+  </div>
+
+  <p>Here is a simple Step Functions state machine that mirrors a data pipeline: a Lambda function reads metadata from S3, an EMR step runs a PySpark job, and an SNS notification signals completion.</p>
+
+  <pre><code class="language-json">{
+  "Comment": "Data pipeline: validate input, run PySpark, notify",
+  "StartAt": "ValidateInput",
+  "States": {
+    "ValidateInput": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:123456789012:function:validate-s3-input",
+      "Next": "RunPySparkJob",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "IntervalSeconds": 10,
+          "MaxAttempts": 2,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": ["States.ALL"],
+          "Next": "NotifyFailure",
+          "ResultPath": "$.error"
+        }
+      ]
+    },
+    "RunPySparkJob": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:us-east-1:123456789012:activity:run-emr-step",
+      "Next": "NotifySuccess",
+      "Retry": [
+        {
+          "ErrorEquals": ["States.TaskFailed"],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 3,
+          "BackoffRate": 2.0
+        }
+      ]
+    },
+    "NotifySuccess": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:123456789012:function:send-sns-notification",
+      "End": true
+    },
+    "NotifyFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:123456789012:function:send-sns-alert",
+      "End": true
+    }
+  }
+}</code></pre>
+
+  <h2>Amazon MWAA: Managed Airflow on AWS</h2>
+
+  <div class="term-def" data-term="amazon-mwaa">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon MWAA (Managed Workflows for Apache Airflow)</div>
+      <p class="term-def-desc">A managed service that runs Apache Airflow on AWS. MWAA eliminates the need to install, maintain, and scale your own Airflow infrastructure. You upload your DAG files to an S3 bucket, and MWAA runs them on a fully managed Airflow environment with automatic scaling, high availability, and built-in integration with AWS services. MWAA supports the same Airflow operators, sensors, and hooks you use in self-hosted Airflow.</p>
+    </div>
+  </div>
+
+  <p>Why would you choose MWAA over self-hosted Airflow? The answer comes down to operational overhead. Self-hosted Airflow requires you to manage the scheduler, web server, database (usually PostgreSQL or MySQL for the metadata store), Celery workers, Redis or RabbitMQ for the message broker, monitoring, backups, scaling, and security patches. That is a significant infrastructure burden for a team whose core competency is data engineering, not Airflow operations. MWAA handles all of that. You define your DAGs, upload them to S3, and MWAA takes care of the rest.</p>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Aspect</th>
+          <th>Self-Hosted Airflow</th>
+          <th>MWAA</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Infrastructure management</td>
+          <td>You manage EC2, RDS, Redis, Celery</td>
+          <td>AWS manages everything</td>
+        </tr>
+        <tr>
+          <td>Scaling</td>
+          <td>Manual or custom auto-scaling</td>
+          <td>Automatic worker scaling</td>
+        </tr>
+        <tr>
+          <td>DAG deployment</td>
+          <td>Git sync or manual SCP to servers</td>
+          <td>Upload to S3 bucket</td>
+        </tr>
+        <tr>
+          <td>Upgrades</td>
+          <td>You upgrade Airflow version manually</td>
+          <td>AWS handles upgrades</td>
+        </tr>
+        <tr>
+          <td>Customization</td>
+          <td>Full control over plugins, operators, executors</td>
+          <td>Some restrictions on custom packages</td>
+        </tr>
+        <tr>
+          <td>Cost</td>
+          <td>Variable (EC2 + RDS + Redis costs)</td>
+          <td>Fixed hourly rate per environment size</td>
+        </tr>
+        <tr>
+          <td>Operational burden</td>
+          <td>High (patching, monitoring, debugging)</td>
+          <td>Low (AWS handles operations)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Amazon EventBridge: Event-Driven Orchestration</h2>
+
+  <div class="term-def" data-term="amazon-eventbridge">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon EventBridge</div>
+      <p class="term-def-desc">A serverless event bus service that connects application components using events. EventBridge receives events from AWS services (S3 object creation, EC2 state change, etc.), custom applications, and SaaS partners, then routes them to targets based on rules you define. Think of it as the nervous system of your AWS architecture: events flow in, rules evaluate them, and actions are triggered.</p>
+    </div>
+  </div>
+
+  <p>EventBridge is not a replacement for Airflow or Step Functions. It solves a different problem: triggering actions in response to events, not orchestrating complex multi-step workflows. EventBridge excels when you need to say "when X happens, do Y." For example: when a new file lands in S3, trigger a Lambda function to validate it and then start a Glue ETL job.</p>
+
+  <div class="term-def" data-term="event">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Event</div>
+      <p class="term-def-desc">A signal that something happened. In EventBridge, an event is a JSON object containing information about a change in state: an S3 object was created, an EC2 instance started, a custom application published a "data ready" signal. Events are the triggers that start actions. Every event has a source, a detail type, and a detail payload with the specifics of what happened.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="event-bus">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Event Bus</div>
+      <p class="term-def-desc">The routing mechanism in EventBridge that receives events and routes them to rules. AWS provides a default event bus for each account that receives events from AWS services. You can also create custom event buses for your application events, and partner event buses for SaaS integrations. Events on a bus are evaluated against all rules on that bus.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="eventbridge-rule">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Rule</div>
+      <p class="term-def-desc">A pattern-matching filter in EventBridge that matches incoming events and routes them to targets. A rule has two parts: an event pattern (the filter criteria) and one or more targets (what to do when the event matches). For example, a rule might match "S3 PutObject events on the raw-data bucket" and target "invoke the data-validation Lambda function."</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="eventbridge-target">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Target</div>
+      <p class="term-def-desc">The destination where EventBridge sends matched events. Targets can be Lambda functions, Step Functions state machines, SNS topics, SQS queues, ECS tasks, and many other AWS services. A single rule can have up to five targets, so one event can trigger multiple actions simultaneously.</p>
+    </div>
+  </div>
+
+  <p>Here is how EventBridge triggers a pipeline when a new file arrives in S3:</p>
+
+  <pre><code class="language-json">{
+  "source": ["aws.s3"],
+  "detail-type": ["AWS API Call via CloudTrail"],
+  "detail": {
+    "eventSource": ["s3.amazonaws.com"],
+    "eventName": ["PutObject"],
+    "requestParameters": {
+      "bucketName": ["my-data-lake-raw"]
+    }
+  }
+}</code></pre>
+
+  <p>When this rule matches, EventBridge can invoke a Lambda function that starts a Glue ETL job or triggers an Airflow DAG via the MWAA API.</p>
+
+  <h2>Connecting Orchestration to What You Already Know</h2>
+
+  <p>You already use PySpark, SQL, and Dremio. Here is how orchestration connects to your existing skills:</p>
+
+  <p><strong>PySpark jobs do not run themselves.</strong> You have written PySpark scripts that read from S3, transform data, and write Parquet files. In production, something needs to trigger those scripts at the right time, with the right parameters, after the right upstream data is ready. That something is the orchestrator. Airflow's EmrAddStepsOperator or EmrCreateJobFlowOperator is how you tell EMR to run your PySpark script as part of a larger pipeline.</p>
+
+  <p><strong>SQL does not load itself.</strong> Your Redshift or Dremio SQL queries need to run after the data lands. An orchestrator ensures the COPY command or INSERT statement runs only after the PySpark transformation completes. Without orchestration, you might run the load before the transformation finishes, loading partial or missing data.</p>
+
+  <p><strong>Dremio reflections need fresh data.</strong> If you use Dremio as your query acceleration layer (Chapter 5), its reflections on S3 data need the underlying data to be current. The orchestrator ensures data pipelines complete before Dremio refreshes reflections, so queries always return current results.</p>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Think of the orchestrator as the "glue" that connects your PySpark transformations, SQL loads, and data quality checks into a reliable pipeline. The orchestrator does not replace any of these tools. It coordinates them. Your PySpark code still does the heavy lifting of data transformation. Airflow just decides when to run it and what to do if it fails.</p>
+  </div>
+
+</div>
+
+<div class="difficulty-section intermediate">
+  <span class="difficulty-badge intermediate">Intermediate</span>
+
+  <h2>Airflow DAG Design Patterns for Data Engineering</h2>
+
+  <p>As a data engineer, you will encounter several common pipeline patterns. Each has a distinct DAG structure. Understanding these patterns helps you design pipelines that are maintainable, testable, and resilient.</p>
+
+  <h3>Pattern 1: Extract and Load (EL)</h3>
+
+  <p>The simplest pattern: extract data from a source, load it to a destination with minimal transformation. This is common when ingesting raw data into a data lake. The DAG waits for source data, copies it to S3, and registers it in the data catalog. The key design principle is idempotency: if the DAG re-runs for the same date, it should overwrite the same files, not create duplicates.</p>
+
+  <h3>Pattern 2: Transform (T)</h3>
+
+  <p>After raw data lands in the data lake, a transformation pipeline reads it, applies business logic, and writes curated data. This is where your PySpark skills shine. The DAG triggers the PySpark job on EMR or Glue, waits for completion, and then triggers downstream loads. The key design principle is partitioning: always process data by date partition so re-running for a specific date only affects that date's data.</p>
+
+  <h3>Pattern 3: Full ELT Pipeline with Medallion Architecture</h3>
+
+  <p>This is the most common production pattern. Data flows through Bronze (raw), Silver (cleaned), and Gold (business-ready) layers. Each layer has its own transformation step, and each step must complete before the next begins. Here is a complete DAG implementing this pattern:</p>
+
+  <pre><code class="language-python">"""
+Medallion Architecture Pipeline: Bronze -> Silver -> Gold
+Processes daily transaction data through three quality layers.
+"""
+from datetime import datetime, timedelta
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+from airflow.providers.amazon.aws.operators.emr import EmrAddStepsOperator
+from airflow.providers.amazon.aws.sensors.emr import EmrStepSensor
+from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
+
+default_args = {
+    "owner": "data-engineering",
+    "retries": 2,
+    "retry_delay": timedelta(minutes=5),
+}
+
+with DAG(
+    dag_id="medallion_daily_pipeline",
+    default_args=default_args,
+    schedule_interval="0 3 * * *",
+    start_date=datetime(2024, 1, 1),
+    catchup=False,
+    max_active_runs=1,  # Only one DAG run at a time
+    tags=["medallion", "production"],
+) as dag:
+
+    # --- BRONZE LAYER: Ingest raw data ---
+    wait_for_raw = S3KeySensor(
+        task_id="wait_for_raw_data",
+        bucket_name="data-lake-raw",
+        bucket_key="ingest/transactions/{{ ds }}/data.csv",
+        timeout=60 * 60,  # 1 hour
+        poke_interval=120,
+    )
+
+    bronze_step = [{
+        "Name": f"bronze_ingest_{{{{ ds }}}}",
+        "ActionOnFailure": "TERMINATE_CLUSTER",
+        "HadoopJarStep": {
+            "Jar": "command-runner.jar",
+            "Args": [
+                "spark-submit",
+                "--deploy-mode", "cluster",
+                "--conf", "spark.sql.sources.partitionOverwriteMode=dynamic",
+                "s3://etl-scripts/bronze_ingest.py",
+                "--date", "{{ ds }}",
+            ],
+        },
+    }]
+
+    run_bronze = EmrAddStepsOperator(
+        task_id="run_bronze_ingest",
+        job_flow_id="j-CLUSTERID",
+        steps=bronze_step,
+    )
+
+    wait_bronze = EmrStepSensor(
+        task_id="wait_bronze",
+        job_flow_id="j-CLUSTERID",
+        step_id="{{ task_instance.xcom_pull(task_ids='run_bronze_ingest', key='return_value')[0] }}",
+    )
+
+    # --- SILVER LAYER: Clean and deduplicate ---
+    silver_step = [{
+        "Name": f"silver_transform_{{{{ ds }}}}",
+        "ActionOnFailure": "CONTINUE",
+        "HadoopJarStep": {
+            "Jar": "command-runner.jar",
+            "Args": [
+                "spark-submit",
+                "--deploy-mode", "cluster",
+                "s3://etl-scripts/silver_transform.py",
+                "--date", "{{ ds }}",
+            ],
+        },
+    }]
+
+    run_silver = EmrAddStepsOperator(
+        task_id="run_silver_transform",
+        job_flow_id="j-CLUSTERID",
+        steps=silver_step,
+    )
+
+    wait_silver = EmrStepSensor(
+        task_id="wait_silver",
+        job_flow_id="j-CLUSTERID",
+        step_id="{{ task_instance.xcom_pull(task_ids='run_silver_transform', key='return_value')[0] }}",
+    )
+
+    # --- GOLD LAYER: Business aggregates ---
+    gold_step = [{
+        "Name": f"gold_aggregate_{{{{ ds }}}}",
+        "ActionOnFailure": "CONTINUE",
+        "HadoopJarStep": {
+            "Jar": "command-runner.jar",
+            "Args": [
+                "spark-submit",
+                "--deploy-mode", "cluster",
+                "s3://etl-scripts/gold_aggregate.py",
+                "--date", "{{ ds }}",
+            ],
+        },
+    }]
+
+    run_gold = EmrAddStepsOperator(
+        task_id="run_gold_aggregate",
+        job_flow_id="j-CLUSTERID",
+        steps=gold_step,
+    )
+
+    wait_gold = EmrStepSensor(
+        task_id="wait_gold",
+        job_flow_id="j-CLUSTERID",
+        step_id="{{ task_instance.xcom_pull(task_ids='run_gold_aggregate', key='return_value')[0] }}",
+    )
+
+    # Define the full pipeline dependency chain
+    wait_for_raw >> run_bronze >> wait_bronze >> run_silver >> wait_silver >> run_gold >> wait_gold</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>In the medallion DAG, notice that each layer submits a separate EMR step rather than one giant PySpark script. This gives you granular retry: if the Silver step fails, you can re-run just Silver without re-running Bronze. If you had one script that did Bronze, Silver, and Gold, a failure in Gold would force you to re-run the entire pipeline, including the steps that already succeeded.</p>
+  </div>
+
+  <h2>MWAA Environment Setup</h2>
+
+  <p>Setting up an MWAA environment involves several steps that connect the networking, storage, and security concepts from earlier chapters.</p>
+
+  <p><strong>Step 1: Create the S3 bucket for DAGs.</strong> MWAA reads your DAG files from S3. Create a dedicated bucket, upload your DAG Python files, and optionally a requirements.txt for custom Python packages.</p>
+
+  <pre><code class="language-bash"># Create the DAGs bucket
+aws s3 mb s3://my-mwaa-dags-bucket
+
+# Upload DAG files
+aws s3 cp dags/ s3://my-mwaa-dags-bucket/dags/ --recursive
+
+# Upload requirements.txt (for custom Python packages)
+aws s3 cp requirements.txt s3://my-mwaa-dags-bucket/requirements.txt</code></pre>
+
+  <p><strong>Step 2: Configure networking.</strong> MWAA runs in a VPC that you provide. You need two private subnets in different AZs (for high availability), a VPC endpoint to S3 (so MWAA can read DAG files without going over the public internet), and appropriate security groups. This is where Chapter 6's VPC knowledge becomes critical.</p>
+
+  <pre><code class="language-bash"># MWAA requires two private subnets in different AZs
+# Create VPC endpoints for S3 so MWAA can access DAGs privately
+aws ec2 create-vpc-endpoint \
+  --vpc-id vpc-0abcd1234 \
+  --service-name com.amazonaws.us-east-1.s3 \
+  --route-table-ids rtb-0123456789 \
+  --vpc-endpoint-type Gateway</code></pre>
+
+  <p><strong>Step 3: Create the MWAA execution role.</strong> This IAM role gives MWAA permission to access S3, CloudWatch Logs, and any other AWS services your DAGs need. The role must have a trust policy allowing airflow.amazonaws.com to assume it.</p>
+
+  <pre><code class="language-json">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "airflow.amazonaws.com"
+      },
+      "Action": "sts:AssumeRole"
+    }
+  ]
+}</code></pre>
+
+  <p>The role's permission policy must include at minimum: read access to the DAGs S3 bucket, write access to CloudWatch Logs, and permissions for any AWS services your DAGs interact with (EMR, S3 data buckets, Redshift, etc.).</p>
+
+  <p><strong>Step 4: Create the MWAA environment.</strong> You can do this through the AWS Console, CLI, or infrastructure-as-code (CloudFormation/Terraform). You specify the DAGs S3 bucket, the execution role, the Airflow version, and the environment class (which determines the scheduler and worker capacity).</p>
+
+  <pre><code class="language-bash">aws mwaa create-environment \
+  --name production-airflow \
+  --airflow-version 2.8.1 \
+  --environment-class mw1.medium \
+  --execution-role-arn arn:aws:iam::123456789012:role/MWAAExecutionRole \
+  --dag-s3-path s3://my-mwaa-dags-bucket/dags \
+  --requirements-s3-path s3://my-mwaa-dags-bucket/requirements.txt \
+  --network-config '{"SubnetIds":["subnet-aaa","subnet-bbb"],"SecurityGroupIds":["sg-111"]}' \
+  --source-bucket-name my-mwaa-dags-bucket</code></pre>
+
+  <p>MWAA takes 15-20 minutes to create an environment. Once running, you access the Airflow UI through the MWAA console, which provides a direct link to your Airflow web server.</p>
+
+  <h2>Step Functions Advanced Patterns</h2>
+
+  <p>Step Functions becomes powerful when you use its advanced state types: Map for parallel processing, Choice for branching, and built-in error handling.</p>
+
+  <h3>Map State: Parallel Processing</h3>
+
+  <p>The Map state runs the same set of steps for each item in an array, in parallel. This is perfect for data pipelines that process multiple files, partitions, or datasets simultaneously. For example, if you have 10 date partitions to process, a Map state can process all 10 in parallel instead of sequentially.</p>
+
+  <pre><code class="language-json">{
+  "ProcessAllPartitions": {
+    "Type": "Map",
+    "ItemsPath": "$.partitions",
+    "MaxConcurrency": 5,
+    "Iterator": {
+      "StartAt": "ProcessPartition",
+      "States": {
+        "ProcessPartition": {
+          "Type": "Task",
+          "Resource": "arn:aws:lambda:us-east-1:123456789012:function:process-partition",
+          "End": true
+        }
+      }
+    },
+    "Next": "AggregateResults"
+  }
+}</code></pre>
+
+  <h3>Choice State: Conditional Branching</h3>
+
+  <p>The Choice state evaluates conditions and routes to different states based on the results. This is how you implement if/else logic in a Step Functions workflow. For example, if the data quality check passes, load to production. If it fails, send an alert and write to a quarantine location.</p>
+
+  <pre><code class="language-json">{
+  "DataQualityDecision": {
+    "Type": "Choice",
+    "Choices": [
+      {
+        "Variable": "$.quality_check.passed",
+        "BooleanEquals": true,
+        "Next": "LoadToProduction"
+      },
+      {
+        "Variable": "$.quality_check.null_percentage",
+        "NumericGreaterThan": 0.10,
+        "Next": "QuarantineData"
+      }
+    ],
+    "Default": "NotifyDataTeam"
+  }
+}</code></pre>
+
+  <h3>Error Handling: Retry and Catch</h3>
+
+  <p>Step Functions has built-in retry and catch mechanisms that are more declarative than Airflow's. Every Task state can define Retry policies (how many times to retry, with what delay and backoff) and Catch blocks (what state to transition to on failure).</p>
+
+  <pre><code class="language-json">{
+  "RunGlueJob": {
+    "Type": "Task",
+    "Resource": "arn:aws:states:::glue:startJobRun.sync",
+    "Parameters": {
+      "JobName": "transform_transactions",
+      "Arguments": {
+        "--date.$": "$.execution_date"
+      }
+    },
+    "Retry": [
+      {
+        "ErrorEquals": ["States.TaskFailed"],
+        "IntervalSeconds": 300,
+        "MaxAttempts": 2,
+        "BackoffRate": 2.0
+      }
+    ],
+    "Catch": [
+      {
+        "ErrorEquals": ["States.ALL"],
+        "Next": "HandleFailure",
+        "ResultPath": "$.error_info"
+      }
+    ],
+    "Next": "LoadToWarehouse"
+  }
+}</code></pre>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>The <code>.sync</code> suffix in the Step Functions resource ARN (e.g., <code>arn:aws:states:::glue:startJobRun.sync</code>) means Step Functions will wait for the Glue job to complete before moving to the next state. Without <code>.sync</code>, the state would fire the job and immediately move on, which is rarely what you want. Most AWS service integrations in Step Functions support both <code>.sync</code> (wait for completion) and without it (fire and forget).</p>
+  </div>
+
+  <h2>Idempotency in Production Pipelines</h2>
+
+  <p>Idempotency is not optional in production pipelines. Orchestration systems retry failed tasks automatically. If your PySpark job is not idempotent, a retry can create duplicate data, double-count transactions, or produce incorrect aggregates. Here is how to make your PySpark jobs idempotent.</p>
+
+  <h3>Strategy 1: Partition-Based Overwrite</h3>
+
+  <p>Always process data by date partition and use dynamic partition overwrite mode. When the job re-runs for a given date, it overwrites only that date's partition instead of appending duplicates.</p>
+
+  <pre><code class="language-python"># Non-idempotent: appends data, causing duplicates on re-run
+df.write.mode("append").parquet("s3://data-lake/silver/transactions/")
+
+# Idempotent: overwrites only the specific date partition
+df.write.mode("overwrite") \
+    .partitionBy("tx_date") \
+    .parquet("s3://data-lake/silver/transactions/")
+
+# Even better: dynamic partition overwrite (Spark 3+)
+spark.conf.set("spark.sql.sources.partitionOverwriteMode", "dynamic")
+df.write.mode("overwrite") \
+    .partitionBy("tx_date") \
+    .parquet("s3://data-lake/silver/transactions/")</code></pre>
+
+  <h3>Strategy 2: Merge/Upsert Logic</h3>
+
+  <p>When writing to tables that already contain data (like a dimension table in Redshift), use MERGE (upsert) logic instead of INSERT. This ensures that re-running the job updates existing rows instead of inserting duplicates.</p>
+
+  <pre><code class="language-sql">-- Idempotent load to Redshift using MERGE
+MERGE INTO analytics.dim_customer AS target
+USING staging.dim_customer_new AS source
+ON target.customer_id = source.customer_id
+WHEN MATCHED THEN
+  UPDATE SET
+    target.name = source.name,
+    target.email = source.email,
+    target.updated_at = source.updated_at
+WHEN NOT MATCHED THEN
+  INSERT (customer_id, name, email, updated_at)
+  VALUES (source.customer_id, source.name, source.email, source.updated_at);</code></pre>
+
+  <div class="callout warning">
+    <div class="callout-title"><span class="callout-key">&#33;</span> Warning</div>
+    <p>The most common idempotency mistake is using <code>mode("append")</code> in PySpark when writing to a data lake. Append mode adds data every time the job runs. If the job runs twice for the same date, you get double the data. Always use <code>mode("overwrite")</code> with <code>partitionBy</code> for idempotent data lake writes, or use MERGE for database writes.</p>
+  </div>
+
+  <h2>Backfilling Historical Data</h2>
+
+  <p>Backfilling means running a pipeline for historical dates that were not processed when the pipeline was first created. This is extremely common: you build a new pipeline in March, but the business needs data from January and February as well.</p>
+
+  <p>In Airflow, you can backfill by running the DAG with <code>catchup=True</code> or by using the <code>airflow dags backfill</code> CLI command. The key is that your DAG must be idempotent: re-running for any past date must produce the same result as if the pipeline had run on that date originally.</p>
+
+  <pre><code class="language-bash"># Backfill a DAG for a specific date range
+airflow dags backfill \
+  --start-date 2024-01-01 \
+  --end-date 2024-02-28 \
+  daily_transaction_pipeline
+
+# Backfill with reset (re-run even if already succeeded)
+airflow dags backfill \
+  --start-date 2024-01-01 \
+  --end-date 2024-02-28 \
+  --reset-dagruns \
+  daily_transaction_pipeline</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Always set <code>catchup=False</code> on new DAGs to prevent Airflow from automatically backfilling all dates from <code>start_date</code> to now. If you set <code>catchup=True</code> with a <code>start_date</code> of January 1 and deploy the DAG in March, Airflow will try to run the DAG for every day from January through March, potentially overwhelming your cluster. Use explicit <code>airflow dags backfill</code> commands instead, so you control exactly which dates to process.</p>
+  </div>
+
+  <h2>Pipeline Monitoring and Alerting</h2>
+
+  <p>A pipeline that runs silently is a pipeline that will fail silently. You need monitoring and alerting to know when things go wrong and to respond quickly.</p>
+
+  <h3>CloudWatch Alarms for Pipeline Failures</h3>
+
+  <p>CloudWatch monitors your AWS resources. You can create alarms that trigger when a metric crosses a threshold. For data pipelines, the most important metrics are: task failure count, EMR step failure count, Glue job failure count, and data freshness (time since last successful pipeline run).</p>
+
+  <pre><code class="language-bash"># Create a CloudWatch alarm for EMR step failures
+aws cloudwatch put-metric-alarm \
+  --alarm-name "emr-step-failures" \
+  --alarm-description "Alert when EMR steps fail" \
+  --metric-name "StepsFailed" \
+  --namespace AWS/ElasticMapReduce \
+  --statistic Sum \
+  --period 300 \
+  --threshold 1 \
+  --comparison-operator GreaterThanOrEqualToThreshold \
+  --evaluation-periods 1 \
+  --alarm-actions arn:aws:sns:us-east-1:123456789012:data-pipeline-alerts \
+  --dimensions Name=JobFlowId,Value=j-CLUSTERID</code></pre>
+
+  <h3>SNS Notifications and Slack Integration</h3>
+
+  <p>SNS (Simple Notification Service) is AWS's pub/sub messaging service. You subscribe to an SNS topic and receive notifications via email, SMS, HTTP endpoint, or Lambda function. For Slack integration, the common pattern is: CloudWatch Alarm triggers SNS, SNS triggers a Lambda function, Lambda posts to Slack's incoming webhook.</p>
+
+  <pre><code class="language-python">"""Lambda function: Post pipeline alerts to Slack."""
+import json
+import urllib.request
+
+SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/TXXXXX/BXXXXX/XXXXX"
+
+def lambda_handler(event, context):
+    """Receive SNS event, parse alarm details, post to Slack."""
+    sns_message = json.loads(event["Records"][0]["Sns"]["Message"])
+
+    alarm_name = sns_message.get("AlarmName", "Unknown Alarm")
+    alarm_description = sns_message.get("AlarmDescription", "No description")
+    new_state = sns_message.get("NewStateValue", "UNKNOWN")
+    old_state = sns_message.get("OldStateValue", "UNKNOWN")
+
+    color = ":red_circle:" if new_state == "ALARM" else ":green_circle:"
+
+    slack_payload = {
+        "text": f"{color} Pipeline Alert: {alarm_name}",
+        "blocks": [
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": (
+                        f"*{alarm_name}*\n"
+                        f"State: {old_state} -> *{new_state}*\n"
+                        f"Description: {alarm_description}"
+                    ),
+                },
+            }
+        ],
+    }
+
+    req = urllib.request.Request(
+        SLACK_WEBHOOK_URL,
+        data=json.dumps(slack_payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    urllib.request.urlopen(req)
+
+    return {"statusCode": 200, "body": "Slack notification sent"}</code></pre>
+
+  <h2>Data Quality Checks in Pipelines</h2>
+
+  <p>Data quality is not an afterthought. It should be embedded in your pipeline as explicit tasks that validate data at each stage. If the quality check fails, the pipeline stops or routes the data to a quarantine location.</p>
+
+  <h3>Great Expectations Integration</h3>
+
+  <p>Great Expectations (GX) is an open-source data validation framework. You define "expectations" (rules) about your data, and GX validates whether the data meets them. Common expectations: "column X has no null values," "column Y values are between 0 and 100," "table row count is within 10% of yesterday's count."</p>
+
+  <pre><code class="language-python">"""Airflow task: Run Great Expectations validation on Silver data."""
+import great_expectations as gx
+from great_expectations.core import ExpectationSuite
+
+def validate_silver_data(**kwargs):
+    """Validate Silver layer data before loading to Gold."""
+    execution_date = kwargs["ds"]
+
+    # Create a data context pointing to the GX config
+    context = gx.get_context()
+
+    # Define expectations for the transactions table
+    suite = ExpectationSuite(expectation_suite_name="silver_transactions")
+
+    suite.add_expectation(
+        gx.expectations.ExpectColumnValuesToNotBeNull(column="transaction_id")
+    )
+    suite.add_expectation(
+        gx.expectations.ExpectColumnValuesToBeBetween(
+            column="amount", min_value=0, max_value=1000000
+        )
+    )
+    suite.add_expectation(
+        gx.expectations.ExpectTableRowCountToBeBetween(
+            min_value=1000, max_value=50000000
+        )
+    )
+
+    # Run validation against the Silver data
+    # (Assuming Spark datasource connected to S3 Silver layer)
+    batch_request = {
+        "datasource_name": "spark_s3_silver",
+        "data_connector_name": "daily_partition",
+        "data_asset_name": "transactions",
+        "partition_identifiers": {"tx_date": execution_date},
+    }
+
+    result = context.run_validation(
+        expectation_suite=suite,
+        batch_request=batch_request,
+    )
+
+    if not result.success:
+        raise ValueError(f"Data quality check failed for {execution_date}: {result.statistics}")
+
+    return result.statistics</code></pre>
+
+  <h3>Custom PySpark Validators</h3>
+
+  <p>You do not need Great Expectations for every quality check. Simple PySpark validators can be equally effective, especially when you need custom business logic.</p>
+
+  <pre><code class="language-python">"""Custom PySpark data quality validator."""
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+def validate_transactions(spark, date_str):
+    """Run data quality checks on transactions for a given date."""
+    df = spark.read.parquet(f"s3://data-lake/silver/transactions/tx_date={date_str}")
+
+    checks_passed = True
+    results = {}
+
+    # Check 1: No null transaction IDs
+    null_tx_ids = df.filter(F.col("transaction_id").isNull()).count()
+    results["null_transaction_ids"] = null_tx_ids
+    if null_tx_ids > 0:
+        checks_passed = False
+
+    # Check 2: Amount is non-negative
+    negative_amounts = df.filter(F.col("amount") < 0).count()
+    results["negative_amounts"] = negative_amounts
+    if negative_amounts > 0:
+        checks_passed = False
+
+    # Check 3: Row count anomaly detection (compare to 7-day average)
+    row_count = df.count()
+    results["row_count"] = row_count
+
+    # Check 4: Referential integrity - customer IDs exist in dimension table
+    dim_customers = spark.read.parquet("s3://data-lake/gold/dim_customer/")
+    orphan_refs = df.join(dim_customers, "customer_id", "left_anti").count()
+    results["orphan_customer_refs"] = orphan_refs
+    if orphan_refs > 100:  # Tolerance threshold
+        checks_passed = False
+
+    if not checks_passed:
+        raise ValueError(f"Quality checks failed for {date_str}: {results}")
+
+    return results</code></pre>
+
+  <h2>Airflow Connections Configuration</h2>
+
+  <p>Airflow connections store the credentials and connection details for external systems. Instead of hard-coding S3 bucket paths, Redshift hosts, or API keys in your DAG code, you define them as connections in Airflow and reference them by name.</p>
+
+  <pre><code class="language-bash"># Add an AWS connection in Airflow (for S3, EMR, etc.)
+airflow connections add aws_default \
+  --conn-type aws \
+  --conn-login AKIAIOSFODNN7EXAMPLE \
+  --conn-password wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY \
+  --conn-extra '{"region_name": "us-east-1"}'
+
+# Add a Redshift connection
+airflow connections add redshift_default \
+  --conn-type redshift \
+  --conn-host my-cluster.xxxxx.us-east-1.redshift.amazonaws.com \
+  --conn-port 5439 \
+  --conn-login airflow_user \
+  --conn-password secure_password \
+  --conn-schema analytics</code></pre>
+
+  <p>In MWAA, connections are managed through the Airflow UI or by defining them in environment variables. The AWS connection is automatically configured by MWAA using the execution role's IAM permissions, so you often do not need to create an explicit AWS connection.</p>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>In MWAA, use IAM roles for AWS service connections instead of access keys. MWAA's execution role automatically provides credentials for S3, EMR, Glue, and other AWS services. This eliminates the need to store access keys in Airflow connections, which is both simpler and more secure. Create a separate IAM role for each type of workload (read-only, write-only, admin) and assign them to different Airflow connections.</p>
+  </div>
+
+</div>
+
+<div class="difficulty-section advanced">
+  <span class="difficulty-badge advanced">Advanced</span>
+
+  <h2>Multi-Team Pipeline Architecture</h2>
+
+  <p>In a large organization, multiple data engineering teams share the same Airflow instance. A senior data engineer must design the architecture to prevent teams from interfering with each other while allowing cross-team data dependencies.</p>
+
+  <h3>Namespace Isolation</h3>
+
+  <p>Each team's DAGs should be prefixed with a team identifier. This makes it easy to find, filter, and set permissions on DAGs. For example: <code>marketing_daily_funnel</code>, <code>finance_monthly_revenue</code>, <code>ops_hourly_sla</code>. The DAG ID prefix serves as the namespace.</p>
+
+  <h3>Resource Pooling</h3>
+
+  <p>Airflow pools limit the number of concurrent task slots available to a set of tasks. This prevents one team's heavy backfill from consuming all worker capacity and starving other teams' production DAGs.</p>
+
+  <pre><code class="language-python"># Create a pool for the marketing team with limited slots
+# (Done once through the Airflow UI or API)
+# Pool name: marketing_pool, slots: 10
+
+# Reference the pool in a task
+marketing_task = PythonOperator(
+    task_id="marketing_daily_report",
+    python_callable=run_report,
+    pool="marketing_pool",  # Limited to 10 concurrent tasks
+)</code></pre>
+
+  <h3>Cross-Team Dependencies</h3>
+
+  <p>When one team's pipeline depends on another team's output, use Airflow's ExternalTaskSensor. Team B's DAG can sense when Team A's DAG has completed a specific task, creating a cross-DAG dependency without tight coupling.</p>
+
+  <pre><code class="language-python">from airflow.sensors.external_task import ExternalTaskSensor
+
+# Team B's DAG senses when Team A's pipeline completes
+wait_for_finance_data = ExternalTaskSensor(
+    task_id="wait_for_finance_pipeline",
+    external_dag_id="finance_daily_revenue",     # Team A's DAG
+    external_task_id="load_to_warehouse",        # Specific task in Team A's DAG
+    timeout=60 * 60 * 4,                         # Wait up to 4 hours
+    poke_interval=300,                           # Check every 5 minutes
+    mode="reschedule",                           # Free the worker slot while waiting
+)</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Use <code>mode="reschedule"</code> on sensors with long timeouts. The default mode is <code>"poke"</code>, which holds a worker slot while the sensor checks its condition. A sensor waiting 4 hours with <code>poke</code> mode occupies a worker the entire time. With <code>reschedule</code> mode, the sensor frees the worker slot between checks, allowing other tasks to use that capacity.</p>
+  </div>
+
+  <h2>Pipeline Testing</h2>
+
+  <p>Untested pipelines are unreliable pipelines. As a senior data engineer, you should test your DAGs at three levels: unit tests for task logic, integration tests for DAG structure, and validation tests for DAG configuration.</p>
+
+  <h3>Unit Testing DAG Tasks</h3>
+
+  <pre><code class="language-python">"""Unit tests for data quality check function."""
+import pytest
+from unittest.mock import MagicMock, patch
+from my_dags.quality_checks import validate_transactions
+
+@patch("my_dags.quality_checks.SparkSession")
+def test_validate_transactions_no_nulls(mock_spark_class):
+    """Test that validation passes when there are no null transaction IDs."""
+    mock_spark = MagicMock()
+    mock_df = MagicMock()
+    mock_spark.read.parquet.return_value = mock_df
+    mock_df.filter.return_value.count.return_value = 0  # No nulls
+
+    mock_spark_class.builder.getOrCreate.return_value = mock_spark
+
+    # Should not raise any exception
+    result = validate_transactions(mock_spark, "2024-01-15")
+    assert result["null_transaction_ids"] == 0
+
+@patch("my_dags.quality_checks.SparkSession")
+def test_validate_transactions_fails_on_null_ids(mock_spark_class):
+    """Test that validation raises error when null transaction IDs exist."""
+    mock_spark = MagicMock()
+    mock_df = MagicMock()
+    mock_spark.read.parquet.return_value = mock_df
+    mock_df.filter.return_value.count.return_value = 500  # 500 nulls!
+
+    mock_spark_class.builder.getOrCreate.return_value = mock_spark
+
+    with pytest.raises(ValueError, match="Quality checks failed"):
+        validate_transactions(mock_spark, "2024-01-15")</code></pre>
+
+  <h3>DAG Structure Validation</h3>
+
+  <pre><code class="language-python">"""Validate DAG structure: no cycles, proper dependencies, required tags."""
+import pytest
+from airflow.models import DagBag
+
+def test_dag_import_errors():
+    """Check that all DAGs load without import errors."""
+    dag_bag = DagBag(dag_folder="dags/", include_examples=False)
+    assert len(dag_bag.import_errors) == 0, f"DAG import errors: {dag_bag.import_errors}"
+
+def test_dag_has_required_tags():
+    """Every DAG must have 'owner' and 'team' tags."""
+    dag_bag = DagBag(dag_folder="dags/", include_examples=False)
+    for dag_id, dag in dag_bag.dags.items():
+        tags = dag.tags or []
+        assert "owner" in tags or any(
+            tag.startswith("team:") for tag in tags
+        ), f"DAG {dag_id} missing required tags"
+
+def test_dag_no_orphan_tasks():
+    """Every task must have at least one upstream or downstream dependency."""
+    dag_bag = DagBag(dag_folder="dags/", include_examples=False)
+    for dag_id, dag in dag_bag.dags.items():
+        for task in dag.tasks:
+            has_upstream = len(task.upstream_task_ids) > 0
+            has_downstream = len(task.downstream_task_ids) > 0
+            assert has_upstream or has_downstream, (
+                f"Task {task.task_id} in DAG {dag_id} has no dependencies"
+            )</code></pre>
+
+  <h2>Cost Optimization for Orchestrated Pipelines</h2>
+
+  <p>Orchestration can be expensive if you are not careful. Here are the primary cost optimization strategies.</p>
+
+  <h3>Transient EMR Clusters</h3>
+
+  <p>Instead of running a persistent EMR cluster 24/7 (expensive), have Airflow create a transient cluster for each pipeline run, use it, then terminate it. The cluster exists only for the duration of the job.</p>
+
+  <pre><code class="language-python">"""Create a transient EMR cluster, run the job, and terminate."""
+from airflow.providers.amazon.aws.operators.emr import EmrCreateJobFlowOperator
+from airflow.providers.amazon.aws.operators.emr import EmrTerminateJobFlowOperator
+from airflow.providers.amazon.aws.sensors.emr import EmrJobFlowSensor
+
+# Create cluster
+create_cluster = EmrCreateJobFlowOperator(
+    task_id="create_emr_cluster",
+    job_flow_overrides={
+        "Name": "transient-etl-cluster-{{ ds }}",
+        "ReleaseLabel": "emr-6.10.0",
+        "Instances": {
+            "InstanceGroups": [
+                {
+                    "Name": "Master",
+                    "InstanceRole": "MASTER",
+                    "InstanceType": "m5.xlarge",
+                    "InstanceCount": 1,
+                },
+                {
+                    "Name": "Core",
+                    "InstanceRole": "CORE",
+                    "InstanceType": "m5.xlarge",
+                    "InstanceCount": 3,
+                    "Market": "SPOT",  # Use Spot for 70-90% savings
+                    "BidPrice": "0.10",
+                },
+            ],
+            "KeepJobFlowAliveWhenNoSteps": False,  # Auto-terminate
+            "TerminationProtected": False,
+        },
+        "Applications": [{"Name": "Spark"}, {"Name": "Hadoop"}],
+        "JobFlowRole": "EMR_EC2_DefaultRole",
+        "ServiceRole": "EMR_DefaultRole",
+        "Tags": [
+            {"Key": "Project", "Value": "DataPipeline"},
+            {"Key": "Environment", "Value": "Production"},
+        ],
+    },
+)
+
+# Terminate cluster (safety net, in case auto-terminate fails)
+terminate_cluster = EmrTerminateJobFlowOperator(
+    task_id="terminate_emr_cluster",
+    job_flow_id="{{ task_instance.xcom_pull(task_ids='create_emr_cluster', key='return_value') }}",
+    trigger_rule="all_done",  # Run even if pipeline tasks failed
+)
+
+# Dependency chain
+create_cluster >> [run_spark_step, wait_for_step] >> terminate_cluster</code></pre>
+
+  <h3>MWAA Environment Sizing</h3>
+
+  <p>MWAA pricing depends on the environment class. Choose the smallest class that handles your workload and scale up only when needed.</p>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>MWAA Environment Class</th>
+          <th>Workers</th>
+          <th>Schedulers</th>
+          <th>Approx. Monthly Cost</th>
+          <th>Best For</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>mw1.small</td>
+          <td>1</td>
+          <td>1</td>
+          <td>$180</td>
+          <td>Small teams, development</td>
+        </tr>
+        <tr>
+          <td>mw1.medium</td>
+          <td>2</td>
+          <td>2</td>
+          <td>$360</td>
+          <td>Medium teams, production</td>
+        </tr>
+        <tr>
+          <td>mw1.large</td>
+          <td>5</td>
+          <td>2</td>
+          <td>$640</td>
+          <td>Large teams, many DAGs</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Real-Time vs Batch Pipeline Patterns</h2>
+
+  <p>Not all data pipelines are batch jobs that run at 2 AM. Understanding the spectrum from batch to real-time helps you choose the right architecture.</p>
+
+  <h3>Lambda Architecture</h3>
+
+  <p>The Lambda Architecture (not AWS Lambda the service) uses two parallel pipelines: a batch layer that processes all historical data with high accuracy, and a speed layer that processes recent data with low latency. A serving layer merges both views to provide complete, up-to-date answers. This is powerful but complex because you maintain two code paths for the same business logic.</p>
+
+  <div class="arch-diagram">
+    <pre>
+  Lambda Architecture
+
+                  +---> [Batch Layer] ---> [Batch Views]
+                  |     (PySpark on EMR)    (Redshift)
+                  |                            |
+  [Data Input] --+                            +---> [Serving Layer] ---> [Query]
+                  |                            |
+                  +---> [Speed Layer] ---> [Real-time Views]
+                        (Kinesis + Lambda)   (DynamoDB/ElastiCache)
+    </pre>
+  </div>
+
+  <h3>Kappa Architecture</h3>
+
+  <p>Kappa Architecture simplifies by using a single stream-processing pipeline. All data flows through a streaming system (Kinesis), and batch processing is just streaming with a larger time window. This avoids maintaining two code paths but requires a stream-processing engine that can handle both real-time and historical reprocessing.</p>
+
+  <div class="arch-diagram">
+    <pre>
+  Kappa Architecture
+
+  [Data Input] ---> [Kinesis Stream] ---> [Stream Processor] ---> [Serving Layer]
+                        |                  (Glue Streaming /        (Dremio /
+                        |                   Flink / Spark            Athena)
+                        |                   Structured Streaming)
+                        |
+                        +---> [S3 Raw] (for reprocessing / backfill)
+    </pre>
+  </div>
+
+  <h2>Error Handling Strategies</h2>
+
+  <p>Production pipelines fail. Network calls time out, EMR clusters run out of memory, source systems return bad data, and AWS services experience transient errors. A senior data engineer designs error handling at multiple levels.</p>
+
+  <h3>Retry Logic</h3>
+
+  <p>Most pipeline failures are transient: a network timeout, a temporary service unavailable error, or a brief resource exhaustion. Automatic retries with exponential backoff handle 80% of failures without human intervention.</p>
+
+  <pre><code class="language-python">"""Airflow task with robust retry configuration."""
+from datetime import timedelta
+
+robust_task = PythonOperator(
+    task_id="fetch_from_api",
+    python_callable=fetch_api_data,
+    retries=3,                                # Retry up to 3 times
+    retry_delay=timedelta(minutes=2),         # Wait 2 min first retry
+    retry_exponential_backoff=True,            # Double delay each retry
+    max_retry_delay=timedelta(minutes=30),     # Cap at 30 min between retries
+)</code></pre>
+
+  <h3>Dead Letter Queues</h3>
+
+  <p>When a task fails after all retries, write the failed input to a dead letter queue (DLQ) for later investigation. This is common in streaming pipelines where you cannot afford to lose data or block the entire pipeline.</p>
+
+  <pre><code class="language-python">"""Write failed records to a dead letter queue in S3."""
+def process_record(record):
+    """Process a single record; failures go to DLQ."""
+    try:
+        transformed = transform(record)
+        write_to_silver(transformed)
+    except Exception as e:
+        # Write failed record + error details to DLQ
+        dlq_record = {
+            "original": record,
+            "error": str(e),
+            "timestamp": datetime.utcnow().isoformat(),
+            "pipeline": "silver_transform",
+        }
+        write_to_s3(
+            f"s3://data-lake-dlq/silver_transform/{date}/{uuid4()}.json",
+            json.dumps(dlq_record),
+        )
+        # Optionally raise to fail the task, or continue processing other records</code></pre>
+
+  <h3>Circuit Breakers</h3>
+
+  <p>A circuit breaker prevents a pipeline from repeatedly hitting a failing downstream system. If the Redshift load fails three times in a row, the circuit breaker "opens" and skips the load step, preventing wasted compute and alert fatigue.</p>
+
+  <pre><code class="language-python">"""Circuit breaker pattern in an Airflow task."""
+from airflow.models import Variable
+
+def check_circuit_breaker(**kwargs):
+    """Check if downstream system is healthy before attempting load."""
+    consecutive_failures = int(Variable.get("redshift_load_failures", default_var="0"))
+
+    if consecutive_failures >= 3:
+        raise Exception(
+            f"Circuit breaker OPEN: Redshift load has failed {consecutive_failures} "
+            f"times consecutively. Skipping load and alerting on-call."
+        )
+
+    try:
+        load_to_redshift()
+        Variable.set("redshift_load_failures", "0")  # Reset on success
+    except Exception:
+        Variable.set("redshift_load_failures", str(consecutive_failures + 1))
+        raise</code></pre>
+
+  <h3>Data Reconciliation</h3>
+
+  <p>After a pipeline run, reconcile the output against the input to verify completeness. If you read 1,000,000 rows from the source and wrote 999,950 to the destination, something is wrong.</p>
+
+  <pre><code class="language-python">"""Reconciliation check: compare source and target row counts."""
+def reconcile_counts(source_count, target_count, tolerance=0.001):
+    """Verify target row count is within tolerance of source."""
+    if source_count == 0:
+        raise ValueError("Source count is zero; cannot reconcile")
+
+    ratio = target_count / source_count
+    if abs(1 - ratio) > tolerance:
+        raise ValueError(
+            f"Reconciliation failed: source={source_count}, target={target_count}, "
+            f"ratio={ratio:.4f} (tolerance={tolerance})"
+        )
+    return True</code></pre>
+
+  <h2>CI/CD for DAGs</h2>
+
+  <p>DAGs are code, and code should be tested and deployed through a CI/CD pipeline. Here is a production-ready GitHub Actions workflow that tests DAGs and deploys them to MWAA.</p>
+
+  <pre><code class="language-yaml"># .github/workflows/dag-ci-cd.yml
+name: DAG CI/CD Pipeline
+
+on:
+  push:
+    paths:
+      - 'dags/**'
+      - 'tests/**'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install apache-airflow pytest great_expectations
+          pip install -r dags/requirements.txt
+
+      - name: Lint DAG code
+        run: |
+          pip install ruff
+          ruff check dags/
+
+      - name: Run unit tests
+        run: |
+          pytest tests/unit/ -v
+
+      - name: Validate DAG structure
+        run: |
+          python -c "
+          from airflow.models import DagBag
+          bag = DagBag(dag_folder='dags/', include_examples=False)
+          assert len(bag.import_errors) == 0, f'Errors: {bag.import_errors}'
+          for dag_id, dag in bag.dags.items():
+              assert dag.tags, f'DAG {dag_id} has no tags'
+          print(f'All {len(bag.dags)} DAGs validated successfully')
+          "
+
+      - name: Run integration tests
+        run: |
+          pytest tests/integration/ -v --timeout=300
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/GitHubActionsDeployRole
+          aws-region: us-east-1
+
+      - name: Sync DAGs to MWAA S3 bucket
+        run: |
+          aws s3 sync dags/ s3://my-mwaa-dags-bucket/dags/ --delete
+          aws s3 cp requirements.txt s3://my-mwaa-dags-bucket/requirements.txt
+
+      - name: Trigger MWAA environment update
+        run: |
+          aws mwaa update-environment \
+            --name production-airflow \
+            --requirements-s3-path s3://my-mwaa-dags-bucket/requirements.txt</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Always run DAG validation in CI before deploying. The validation script catches syntax errors, circular dependencies, missing tags, and import errors before they reach production. A broken DAG in production can block all other DAGs from running if it causes the scheduler to crash. CI validation takes seconds and saves hours of debugging.</p>
+  </div>
+
+  <h2>Orchestration Decision Framework</h2>
+
+  <p>When should you use Airflow, Step Functions, or EventBridge? This is one of the most common architectural decisions for data engineers on AWS. Here is a decision framework.</p>
+
+  <div class="decision-framework">
+    <h3>Choosing an Orchestration Tool on AWS</h3>
+    <ol>
+      <li><strong>Do you need to coordinate multiple steps with complex dependencies?</strong> If yes, go to step 2. If no (you just need to trigger one action when an event occurs), use EventBridge.</li>
+      <li><strong>Is your team already skilled in Airflow and do you have many Python-defined DAGs?</strong> If yes, use MWAA. The Airflow ecosystem of operators, the Python-based DAG definition, and the rich web UI make it the best choice for complex, multi-step data pipelines.</li>
+      <li><strong>Do you need native AWS service integration with minimal code?</strong> If yes, use Step Functions. The visual Workflow Studio, native integration with 200+ AWS services, built-in error handling, and JSON-based ASL make it ideal for AWS-native workflows where you want zero infrastructure management.</li>
+      <li><strong>Do you need event-driven triggers with simple routing?</strong> Use EventBridge for event routing and combine it with Step Functions for multi-step processing. EventBridge routes the event, Step Functions executes the workflow.</li>
+      <li><strong>Do you need both complex orchestration and event-driven triggers?</strong> Use them together: EventBridge triggers MWAA DAG runs via API, or EventBridge triggers Step Functions state machines. This is the most common production pattern.</li>
+    </ol>
+  </div>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Criteria</th>
+          <th>Airflow / MWAA</th>
+          <th>Step Functions</th>
+          <th>EventBridge</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Workflow complexity</td>
+          <td>Very high (hundreds of tasks)</td>
+          <td>Medium (tens of states)</td>
+          <td>Low (single trigger)</td>
+        </tr>
+        <tr>
+          <td>Definition language</td>
+          <td>Python</td>
+          <td>JSON (ASL)</td>
+          <td>JSON (event patterns)</td>
+        </tr>
+        <tr>
+          <td>Scheduling</td>
+          <td>Cron-based, built-in</td>
+          <td>Event or schedule trigger</td>
+          <td>Event or schedule trigger</td>
+        </tr>
+        <tr>
+          <td>Infrastructure</td>
+          <td>MWAA managed or self-hosted</td>
+          <td>Fully serverless</td>
+          <td>Fully serverless</td>
+        </tr>
+        <tr>
+          <td>Visibility</td>
+          <td>Rich web UI, task logs</td>
+          <td>Visual execution graph</td>
+          <td>CloudWatch metrics only</td>
+        </tr>
+        <tr>
+          <td>Error handling</td>
+          <td>Python try/catch + retries</td>
+          <td>Built-in Retry/Catch</td>
+          <td>DLQ for failed targets</td>
+        </tr>
+        <tr>
+          <td>Best for</td>
+          <td>Complex ETL, multi-team DAGs</td>
+          <td>AWS-native microservice orchestration</td>
+          <td>Event routing, simple triggers</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Interview Focus</div>
+    <p>Interviewers frequently ask orchestration architecture questions. Here are the most common ones and how to answer well:</p>
+    <p><strong>"How would you design a pipeline that processes 10TB daily?"</strong> Start with the architecture: S3 raw landing zone, transient EMR cluster with Spot Instances for PySpark transformation, partitioned Parquet output to the Silver layer, Redshift COPY command for the Gold layer. Use Airflow to orchestrate: S3KeySensor waits for data, EmrCreateJobFlowOperator creates a right-sized cluster, EmrAddStepsOperator submits the Spark job, RedshiftSQLOperator loads data. Key considerations: idempotent jobs, partition-based processing, transient clusters for cost, Spot Instances for 70% savings, data quality checks between layers.</p>
+    <p><strong>"How do you handle late-arriving data?"</strong> Use a combination of S3KeySensor with a generous timeout (up to several hours), a delayed re-processing window (re-run the previous day's pipeline 6 hours later to catch late data), and partition-based overwrite so late data overwrites the previous incomplete partition. For critical pipelines, implement a "watermark" approach: the pipeline tracks the latest processed timestamp and re-processes any data with a timestamp after the watermark.</p>
+    <p><strong>"How do you ensure data quality?"</strong> Embed quality checks as explicit pipeline tasks, not afterthoughts. Run Great Expectations suites or custom PySpark validators at each medallion layer transition. If the Silver-to-Gold quality check fails, do not load to Gold. Route bad data to a quarantine S3 prefix. Monitor quality metrics over time to detect gradual degradation. Implement reconciliation: compare input row counts to output row counts after each transformation.</p>
+  </div>
+
+</div>
+
+<div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">How should I structure an Airflow DAG for a multi-step data pipeline?</p>
+<p class="qa-answer">Structure your DAG using the functional blocks pattern: group related tasks under TaskGroup decorators or named prefix conventions. A typical medallion architecture DAG has three stages — Ingest (S3KeySensor or S3ToRedshiftOperator), Transform (GlueJobOperator or ECSOperator running PySpark), and Quality Check (PythonOperator running Great Expectations or custom validators). Use task dependencies like ingest >> transform >> quality_check >> load, with branching via BranchPythonOperator for conditional logic. Keep each task idempotent so it can be re-run independently. Set sensible retry values (retries=3 with retry_delay=timedelta(minutes=5)) for transient failures. Use pool="emr_pool" to limit concurrent EMR cluster creation. Define default_args at the DAG level (start_date, catchup=False, max_active_runs=1) to prevent overlapping runs. For long-running DAGs, use the depends_on_past=False default so a failed task does not block future runs. Store connection credentials in Airflow Connections (not in code), and use Variables for environment-specific configuration like bucket names and database endpoints.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is MWAA and how do I set it up for production data pipelines?</p>
+<p class="qa-answer">Amazon Managed Workflows for Apache Airflow (MWAA) is a fully managed Airflow service that eliminates the operational burden of running the Airflow scheduler, web server, and workers. To set up MWAA for production: (1) Create an S3 bucket for your DAG files, plugins, and requirements.txt. (2) Create a VPC with two private subnets for the MWAA environment (workers and scheduler) and two public subnets for the web server (or use private web server access with a VPC endpoint). (3) Create an IAM execution role with permissions for the AWS services your DAGs will call — typically s3:*, glue:*, emr:*, athena:*, and logs:*. (4) Create the MWAA environment choosing the Airflow version (2.10.x recommended), environment class (mw1.medium for dev, mw1.large for production), and maximum worker count (set to your peak concurrency needs, e.g., 10). (5) Upload DAGs to the S3 bucket — MWAA syncs every 30 seconds. (6) Configure requirements.txt for Python dependencies like apache-airflow-providers-amazon, great-expectations. Production considerations: enable Airflow logging to CloudWatch, set up CloudWatch alarms on the MWAA metrics (SchedulerHeartbeat, DagBagSize, RunningTasks), implement DAG-level resource limits to prevent a single DAG from consuming all workers, and use environment variables for environment-specific configuration to promote the same DAG code across dev/staging/prod.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">When should I use Step Functions instead of Airflow?</p>
+<p class="qa-answer">Use Step Functions when your workflow is primarily orchestrating AWS services (Lambda, Glue, EMR, ECS, SageMaker) with relatively simple branching logic and you want a fully serverless, pay-per-state-transition model. Step Functions excels at: event-driven workflows triggered by EventBridge, short-lived data processing chains (under 1 year execution time for Express Workflows), nested state machines for modular workflow design, and scenarios where you need built-in retry and catch handling without writing code. Use Airflow when you need: complex dependency graphs with many interdependent tasks, a rich UI for monitoring and manually triggering/backfilling DAGs, a large ecosystem of providers (200+ operators for various systems including non-AWS like Snowflake, dbt, Slack), Python code execution within tasks, and the ability to run tasks on a schedule with catchup logic. In practice, many teams use both: Step Functions for individual microservice-style workflows (e.g., a file processing chain triggered by S3 upload) and Airflow/MWAA for macro-level orchestration (e.g., the daily pipeline that coordinates multiple Step Functions executions along with Glue jobs and Athena queries). This hybrid approach lets Airflow handle the scheduling and dependency management while Step Functions handles the low-level service orchestration with built-in error handling.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What does idempotency mean for data pipelines, and how do I achieve it?</p>
+<p class="qa-answer">Idempotency means that running a task or pipeline multiple times with the same input produces the same result as running it once. This is critical because Airflow retries failed tasks automatically, and you need backfill capabilities. To achieve idempotency in data pipelines: (1) Use partition-based writes — always write to S3 paths partitioned by processing date (e.g., s3://lake/processed/dt=2024-01-15/) so re-running overwrites only that partition, not the entire dataset. (2) Use Spark mode "overwrite" on specific partitions with spark.sql.sources.partitionOverwriteMode=dynamic. (3) For database loads, use MERGE (upsert) instead of INSERT so duplicate runs update existing rows rather than creating duplicates. (4) Use Airflow's built-in idempotency: {{ ds }} and {{ data_interval_start }} template variables ensure tasks process the correct time window regardless of when they run. (5) For Glue jobs, pass the processing date as a job argument (--PROCESS_DATE={{ ds }}) and use it to filter source data and write to the correct partition. (6) Externalize all state — never rely on local files or in-memory state between task runs. (7) For API-based ingestion, track the last successfully processed offset in a DynamoDB table so re-runs pick up from the right point.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do I handle backfilling in Airflow?</p>
+<p class="qa-answer">Backfilling re-runs a pipeline for historical dates. Airflow supports this natively: set catchup=True in your DAG definition and Airflow schedules all missed runs from start_date to the current date. For MWAA, use the CLI or UI to trigger specific date ranges. Best practices for backfilling: (1) Set max_active_runs=1 on the DAG to prevent overlapping runs that could cause data corruption. (2) Ensure all tasks are idempotent (see previous answer) — backfilling will fail catastrophically if tasks append rather than overwrite. (3) Use Airflow's backfill CLI command: airflow dags backfill -s 2024-01-01 -e 2024-01-31 my_dag_id, which gives you explicit control over the date range. (4) For large backfills (months or years of data), consider running a separate parallel DAG with higher parallelism rather than using the production DAG — this avoids competing with daily production runs for worker slots. (5) Monitor backfill progress via the Airflow UI's Tree View or Gantt View. (6) After backfill completes, validate data quality across the backfilled period using separate validation queries before making the data available to consumers.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How should I integrate data quality checks into an Airflow pipeline?</p>
+<p class="qa-answer">Embed data quality checks as explicit, first-class tasks in your DAG — not as afterthoughts or separate processes. Implement three types of checks: (1) Schema validation — use a PythonOperator or Great Expectations expectation suite at the start of the pipeline to verify incoming data matches expected schema (column names, types, and non-null constraints). (2) Row-level validation — after transformation, check for null percentages exceeding thresholds, duplicate rows, referential integrity violations, and value ranges (e.g., revenue must be non-negative). (3) Aggregate reconciliation — compare input row counts to output row counts after each transformation step to catch data loss. In the DAG, use the ShortCircuitOperator or BranchPythonOperator to stop the pipeline if quality checks fail. Route failed data to a quarantine S3 prefix (s3://lake/quarantine/dt=2024-01-15/) for investigation. Use Great Expectations with the DataDocs site to generate quality reports. Create a quality_check task group: validate_schema >> validate_content >> reconcile_counts >> promote_to_gold. Alert on quality failures via SNS (SnsOperator) with details on which checks failed and the affected partitions. Track quality metrics over time (pass rate, row counts, null percentages) in a metadata table to detect gradual data degradation.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How should I monitor data pipelines and handle failures?</p>
+<p class="qa-answer">Implement monitoring at three levels: (1) Infrastructure monitoring — use CloudWatch metrics and alarms for MWAA (SchedulerHeartbeat, RunningTasks, DagBagSizeError), Glue jobs (ExecutionTime, MemoryUtilization), and EMR clusters (CoreNodesPending, HDFSUtilization). (2) Pipeline monitoring — use Airflow's built-in callbacks: on_failure_callback for DAG-level failures, on_retry_callback for transient retries, and on_success_callback for completion notifications. Send alerts via SNS or Slack webhook. Use the Airflow UI's Browse >> Task Instances to see task duration trends and spot degrading performance. (3) Data monitoring — track data freshness (is today's partition populated?), data volume (are row counts within expected range?), and data quality (are quality check pass rates stable?). Create CloudWatch alarms on custom metrics published by your DAG tasks. For failure handling, set task-level retries (retries=3, retry_delay=5 minutes) for transient failures like network timeouts. Use Airflow's SLA feature (sla=timedelta(hours=2)) to alert on tasks running too long. Implement a runbook for each common failure mode: Glue job OOM, EMR cluster provisioning failure, S3 throttle, KMS throttle. Use the TaskFlow API's @task decorator for cleaner error handling and logging in Python tasks.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do I implement CI/CD for Airflow DAGs?</p>
+<p class="qa-answer">CI/CD for DAGs treats pipeline code like application code with automated testing and deployment. The pipeline: (1) Developers push DAG code to a Git repository. (2) A CI system (GitHub Actions, GitLab CI, CodePipeline) runs on every PR: lint with pylint or ruff, validate DAG structure with airflow dags list-import-errors, run unit tests for custom operators and sensors, and run integration tests against a dev MWAA environment. (3) Use the dag-validation package or apache-airflow-providers-amazon's MWAA CLI to check DAG integrity before deployment. (4) On merge to main, the CD pipeline deploys by syncing DAGs to the S3 bucket (aws s3 sync dags/ s3://mwaa-bucket/dags/). (5) For MWAA, trigger a requirements update if dependencies changed: aws mwaa update-environment --requirements-s3-path. (6) Use separate MWAA environments for dev, staging, and production with different S3 buckets and IAM roles. (7) Implement DAG versioning — include a version tag in the DAG doc_md so you can track which version is deployed. (8) Use feature flags (Airflow Variables) to toggle new DAGs on/off in production without code changes. (9) Never modify production DAGs directly — always go through the CI/CD pipeline to ensure testing and traceability.</p>
+</div>
+</div>
+
+<div class="resources-section">
+  <h2>Top 10 Resources</h2>
+  <div class="resources-grid">
+    <a href="https://airflow.apache.org/docs/" target="_blank" class="resource-card">
+      <div class="resource-card-number">1</div>
+      <div class="resource-card-title">Apache Airflow Documentation</div>
+      <div class="resource-card-desc">Official docs covering DAGs, operators, sensors, executors, and best practices</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/mwaa/" target="_blank" class="resource-card">
+      <div class="resource-card-number">2</div>
+      <div class="resource-card-title">AWS MWAA Documentation</div>
+      <div class="resource-card-desc">Managed Airflow on AWS: setup, configuration, and integration guides</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/step-functions/" target="_blank" class="resource-card">
+      <div class="resource-card-number">3</div>
+      <div class="resource-card-title">AWS Step Functions Documentation</div>
+      <div class="resource-card-desc">State machines, ASL reference, Workflow Studio, and service integrations</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/eventbridge/" target="_blank" class="resource-card">
+      <div class="resource-card-number">4</div>
+      <div class="resource-card-title">Amazon EventBridge</div>
+      <div class="resource-card-desc">Event buses, rules, targets, and event-driven architecture patterns</div>
+    </a>
+    <a href="https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html" target="_blank" class="resource-card">
+      <div class="resource-card-number">5</div>
+      <div class="resource-card-title">Airflow Best Practices</div>
+      <div class="resource-card-desc">Official guide to writing maintainable, production-grade DAGs</div>
+    </a>
+    <a href="https://greatexpectations.io/" target="_blank" class="resource-card">
+      <div class="resource-card-number">6</div>
+      <div class="resource-card-title">Great Expectations</div>
+      <div class="resource-card-desc">Open-source data validation framework for pipeline quality checks</div>
+    </a>
+    <a href="https://www.startdataengineering.com/post/airflow-tutorial/" target="_blank" class="resource-card">
+      <div class="resource-card-number">7</div>
+      <div class="resource-card-title">The Hacker's Guide to Airflow</div>
+      <div class="resource-card-desc">Practical, hands-on Airflow tutorial from Start Data Engineering</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/step-functions/latest/dg/workflow-studio.html" target="_blank" class="resource-card">
+      <div class="resource-card-number">8</div>
+      <div class="resource-card-title">Step Functions Workflow Studio</div>
+      <div class="resource-card-desc">Visual drag-and-drop workflow builder for Step Functions</div>
+    </a>
+    <a href="https://aws.amazon.com/blogs/big-data/tag/data-pipeline/" target="_blank" class="resource-card">
+      <div class="resource-card-number">9</div>
+      <div class="resource-card-title">AWS Data Pipeline Patterns</div>
+      <div class="resource-card-desc">AWS blog posts on real-world data pipeline architectures and patterns</div>
+    </a>
+    <a href="https://www.dataengineeringweekly.com/" target="_blank" class="resource-card">
+      <div class="resource-card-number">10</div>
+      <div class="resource-card-title">Data Engineering Weekly</div>
+      <div class="resource-card-desc">Weekly newsletter covering tools, patterns, and trends in data engineering</div>
+    </a>
+  </div>
+</div>
+
+<div class="chapter-nav">
+  <a href="ch06-networking-security.html" class="chapter-nav-link prev">
+    <div class="chapter-nav-direction">Previous</div>
+    <div class="chapter-nav-title">Networking, VPC & Security</div>
+  </a>
+  <a href="ch08-serverless-managed.html" class="chapter-nav-link next">
+    <div class="chapter-nav-direction">Next</div>
+    <div class="chapter-nav-title">Serverless & Managed Services</div>
+  </a>
+</div>
+
+</div>
+</main>
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="ch06-networking-security.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="ch08-serverless-managed.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+<script src="../js/navigation.js"></script>
+</body>
+</html>

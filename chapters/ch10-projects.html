@@ -1,0 +1,2321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hands-On Projects &amp; Decision Frameworks — Cloud Data Engineering with AWS</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+<button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+<div class="sidebar-overlay"></div>
+<nav class="sidebar">
+  <div class="sidebar-header"><a href="../index.html" class="sidebar-logo"><div class="sidebar-logo-icon">DE</div><div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div></a></div>
+  <div class="sidebar-nav">
+    <div class="sidebar-section-label">Course</div>
+    <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+    <div class="sidebar-section-label">Chapters</div>
+    <a href="ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+    <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 &amp; Data Formats</a>
+    <a href="ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute — EC2, EMR &amp; Scaling</a>
+    <a href="ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+    <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse &amp; Dremio</a>
+    <a href="ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking, VPC &amp; Security</a>
+    <a href="ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+    <a href="ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless &amp; Managed Services</a>
+    <a href="ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+    <a href="ch10-projects.html" class="sidebar-link active"><span class="sidebar-link-number">10</span>Projects &amp; Decision Frameworks</a>
+  </div>
+  <div class="sidebar-progress"><div class="sidebar-progress-label">Course progress</div><div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 100%"></div></div></div>
+</nav>
+<main class="main-content">
+<div class="content-wrapper">
+
+<div class="chapter-number">Chapter 10</div>
+<h1>Hands-On Projects &amp; Decision Frameworks</h1>
+
+<div class="key-concept">
+<h4>Projects at a Glance</h4>
+<p>This chapter contains two hands-on projects and a decision frameworks masterclass. Jump to whichever fits your current need:</p>
+
+<div class="projects-glance-grid">
+<div class="project-card project-card-1">
+<div class="project-card-label">PROJECT 1 — CLOUD DATA LAKE</div>
+<p>You are a data engineer at ShopStream (e-commerce). Move a PySpark pipeline from a local machine to AWS. Covers S3, IAM, EMR, PySpark, Athena, Airflow, and monitoring. Estimated cost: under $50/month for learning.</p>
+<a href="#project1" class="project-card-link">Jump to Project 1 &rarr;</a>
+</div>
+
+<div class="project-card project-card-2">
+<div class="project-card-label">PROJECT 2 — LAKEHOUSE PIPELINE</div>
+<p>You are a senior DE at CloudMetrics (SaaS). Build a production lakehouse with Delta Lake, Dremio, real-time ingestion, data quality, Lake Formation security, and CI/CD. Estimated cost: $2,000-3,500/month production.</p>
+<a href="#project2" class="project-card-link">Jump to Project 2 &rarr;</a>
+</div>
+</div>
+
+<p class="project-card-note">After both projects, the <strong>Decision Frameworks Masterclass</strong> covers 10 critical decisions senior data engineers face daily, plus a 35-item production checklist and 20 interview questions.</p>
+</div>
+
+<p class="chapter-intro">You have spent nine chapters learning the pieces: S3 storage, EMR compute, PySpark processing, data lake architecture, VPC networking, pipeline orchestration, serverless services, and infrastructure as code. Now it is time to put those pieces together. This chapter gives you two complete, hands-on projects that walk through building real <span class="term-ref">Data Platform</span>s on AWS, followed by a comprehensive decision framework that equips you to make the right architectural choices as a senior data engineer. This is where theory becomes practice.</p>
+
+<div class="term-def" data-term="data-platform">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Data Platform</div>
+    <p class="term-def-desc">The complete set of infrastructure, tools, and processes that an organization uses to collect, store, transform, and serve data. A data platform includes storage (S3), compute (EMR), orchestration (Airflow), cataloging (Glue), security (Lake Formation), and monitoring (CloudWatch) — all working together as a unified system rather than isolated pieces.</p>
+  </div>
+</div>
+
+<section class="difficulty-beginner">
+<h2 id="project1">Beginner: Building a Cloud Data Lake with PySpark</h2>
+
+<h3>Project Scenario</h3>
+
+<p>You are a data engineer at a mid-size e-commerce company called ShopStream. Your PySpark jobs currently run on a local machine with 16 GB of RAM. Your manager walks into your desk and says: "Our data volume is growing. Local processing cannot keep up. Move our data pipeline to AWS. We need it done in two weeks." This project walks you through the entire process, from zero to a working cloud data pipeline, explaining every decision along the way.</p>
+
+<h3>Step 1: Set Up Your AWS Account and CLI</h3>
+
+<p>Before you can do anything on AWS, you need an AWS account and the command-line interface configured. If you followed Chapter 1, you already have this. If not, here is the condensed version with the decisions explained.</p>
+
+<div class="decision-framework">
+<h3>Which AWS Region to Use</h3>
+<p>Use <strong>us-east-1</strong> (N. Virginia) when:</p>
+<ul>
+<li>You are based in or near the eastern United States. Latency from the east coast to us-east-1 is typically under 20ms.</li>
+<li>You want the widest selection of AWS services and instance types. us-east-1 is AWS's oldest and largest region; every AWS service launches here first.</li>
+<li>You want the lowest prices. us-east-1 often has the cheapest instance pricing because of its scale.</li>
+<li>You are building tutorials or experiments. Most AWS documentation and examples default to us-east-1.</li>
+</ul>
+<p>Use <strong>us-west-2</strong> (Oregon) when:</p>
+<ul>
+<li>You are based on the west coast. Lower latency for users in California, Washington, and nearby states.</li>
+<li>You need to comply with data residency requirements that specify US-based but not necessarily eastern US.</li>
+<li>You want a region with slightly fewer service outages (us-east-1 has historically had more incidents).</li>
+</ul>
+<p>Use <strong>eu-west-1</strong> (Ireland) when:</p>
+<ul>
+<li>Your users and data are in Europe. Data residency regulations (GDPR) may require European storage.</li>
+</ul>
+<p><strong>For this project, use us-east-1.</strong> It has the broadest service availability and the lowest cost for learning. You can always change regions later by updating your Terraform configuration.</p>
+</div>
+
+<pre><code class="language-python"># Install the AWS CLI
+# macOS:
+brew install awscli
+
+# Linux:
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+unzip awscliv2.zip
+sudo ./aws/install
+
+# Verify installation:
+aws --version
+# Expected: aws-cli/2.x.x
+
+# Configure credentials:
+aws configure
+# AWS Access Key ID: [paste your access key]
+# AWS Secret Access Key: [paste your secret key]
+# Default region name: us-east-1
+# Default output format: json
+
+# Verify configuration:
+aws sts get-caller-identity
+# Should return your account ID and IAM user ARN
+</code></pre>
+
+<div class="callout warning">
+<div class="callout-title"><span class="callout-key">!</span> Never Use Root Account Credentials</div>
+<p>Create a dedicated IAM user for daily work with programmatic access keys. Never use your root account credentials for CLI operations. The root account should have MFA enabled and its access keys should be deleted. If someone compromises your root credentials, they own your entire AWS account. If someone compromises an IAM user's credentials, the damage is limited to that user's permissions. Principle of least privilege starts with your own account setup.</p>
+</div>
+
+<h3>Step 2: Create S3 Buckets with Terraform</h3>
+
+<p>Every data lake starts with storage. You need S3 buckets for your data zones. We will use Terraform (Chapter 9) to create them, not the AWS console.</p>
+
+<div class="decision-framework">
+<h3>S3 Bucket Decisions for This Project</h3>
+<p><strong>Bucket naming:</strong> S3 bucket names must be globally unique across all AWS accounts. Use a naming convention that includes your company name, the purpose, and the environment: <code>shopstream-raw-dev</code>, <code>shopstream-curated-dev</code>, <code>shopstream-analytics-dev</code>. This convention makes buckets self-describing and avoids collisions.</p>
+<p><strong>Storage class:</strong> Use Standard for all zones initially. You pay a small premium over Standard-IA, but you avoid the retrieval fees and latency that come with IA storage. Optimize to IA or Glacier later when you know which data is rarely accessed.</p>
+<p><strong>Encryption:</strong> Use SSE-S3 (Amazon-managed keys) for simplicity. SSE-KMS is better for auditing and key rotation, but adds complexity and a small per-request cost. For a learning project, SSE-S3 is the right choice.</p>
+</div>
+
+<pre><code class="language-python"># terraform/main.tf - S3 buckets for ShopStream data lake
+
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = "us-east-1"
+}
+
+# Landing zone - raw data as it arrives
+resource "aws_s3_bucket" "raw" {
+  bucket = "shopstream-raw-dev"
+
+  tags = {
+    Project     = "shopstream"
+    Environment = "dev"
+    Zone        = "raw"
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_s3_bucket_versioning" "raw" {
+  bucket = aws_s3_bucket.raw.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "raw" {
+  bucket = aws_s3_bucket.raw.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "raw" {
+  bucket                  = aws_s3_bucket.raw.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# Curated zone - cleaned, validated data
+resource "aws_s3_bucket" "curated" {
+  bucket = "shopstream-curated-dev"
+
+  tags = {
+    Project     = "shopstream"
+    Environment = "dev"
+    Zone        = "curated"
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_s3_bucket_versioning" "curated" {
+  bucket = aws_s3_bucket.curated.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "curated" {
+  bucket = aws_s3_bucket.curated.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "curated" {
+  bucket                  = aws_s3_bucket.curated.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# Analytics zone - aggregated data for BI and reporting
+resource "aws_s3_bucket" "analytics" {
+  bucket = "shopstream-analytics-dev"
+
+  tags = {
+    Project     = "shopstream"
+    Environment = "dev"
+    Zone        = "analytics"
+    ManagedBy   = "terraform"
+  }
+}
+
+resource "aws_s3_bucket_versioning" "analytics" {
+  bucket = aws_s3_bucket.analytics.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "analytics" {
+  bucket = aws_s3_bucket.analytics.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "analytics" {
+  bucket                  = aws_s3_bucket.analytics.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+output "raw_bucket" {
+  value = aws_s3_bucket.raw.id
+}
+
+output "curated_bucket" {
+  value = aws_s3_bucket.curated.id
+}
+
+output "analytics_bucket" {
+  value = aws_s3_bucket.analytics.id
+}
+</code></pre>
+
+<pre><code class="language-python"># Deploy the buckets
+cd terraform
+terraform init
+terraform plan
+terraform apply
+</code></pre>
+
+<h3>Step 3: Set Up IAM Roles</h3>
+
+<p>EMR needs permissions to read from and write to your S3 buckets. You will create two roles: a service role that EMR itself assumes, and an instance profile that the EC2 instances in the EMR cluster assume.</p>
+
+<div class="decision-framework">
+<h3>IAM Least Privilege for EMR</h3>
+<p>Use <strong>AWS-managed policies</strong> (AmazonElasticMapReduceRole, AmazonElasticMapReduceforEC2Role) when you are getting started. These policies are broad but safe -- they give EMR the permissions it needs to function without granting access to resources it should not touch.</p>
+<p>Switch to <strong>custom inline policies</strong> when you move to production. Scope permissions to specific S3 buckets, specific Glue databases, and specific CloudWatch log groups. The principle of least privilege means granting only the permissions that are actually needed, not the permissions that might be needed someday.</p>
+<p>For this project, use AWS-managed policies. You will tighten permissions when you move to production.</p>
+</div>
+
+<pre><code class="language-python"># Add to terraform/main.tf
+
+# EMR Service Role
+resource "aws_iam_role" "emr_service_role" {
+  name = "ShopStreamEMRServiceRole"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = { Service = "elasticmapreduce.amazonaws.com" }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "emr_service" {
+  role       = aws_iam_role.emr_service_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceRole"
+}
+
+# EMR EC2 Instance Role
+resource "aws_iam_role" "emr_ec2_role" {
+  name = "ShopStreamEMREC2Role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "emr_ec2" {
+  role       = aws_iam_role.emr_ec2_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceforEC2Role"
+}
+
+# S3 access policy for the EC2 role
+resource "aws_iam_role_policy" "emr_s3_access" {
+  name = "emr-s3-access"
+  role = aws_iam_role.emr_ec2_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:ListBucket"
+      ]
+      Resource = [
+        aws_s3_bucket.raw.arn,
+        "${aws_s3_bucket.raw.arn}/*",
+        aws_s3_bucket.curated.arn,
+        "${aws_s3_bucket.curated.arn}/*",
+        aws_s3_bucket.analytics.arn,
+        "${aws_s3_bucket.analytics.arn}/*"
+      ]
+    }]
+  })
+}
+
+resource "aws_iam_instance_profile" "emr_ec2_profile" {
+  name = aws_iam_role.emr_ec2_role.name
+  role = aws_iam_role.emr_ec2_role.name
+}
+</code></pre>
+
+<h3>Step 4: Launch an EMR Cluster</h3>
+
+<div class="decision-framework">
+<h3>EMR Instance Decisions for Learning</h3>
+<p><strong>Instance types:</strong> Use <code>m5.xlarge</code> (4 vCPU, 16 GB RAM) for both master and core nodes. This is the smallest instance type that comfortably runs PySpark with meaningful data volumes. Using smaller instances (m5.large) leads to frequent out-of-memory errors that are frustrating when you are learning.</p>
+<p><strong>Spot vs On-Demand:</strong> Use On-Demand for the master node (you do not want the master interrupted). Use Spot instances for core nodes to save 60-70% on compute costs. For a learning project that runs for a few hours, the cost difference is small, but learning the Spot pattern prepares you for production.</p>
+<p><strong>Cluster size:</strong> Start with 1 master + 2 core nodes. This is the minimum for a functional cluster. You can scale up later by adding core nodes or task nodes.</p>
+<p><strong>Transient vs Long-Running:</strong> For learning, use a transient cluster: launch it, run your job, terminate it. This minimizes cost. For production, you would use a long-running cluster or a cluster template that auto-terminates after idle time.</p>
+</div>
+
+<pre><code class="language-python"># Launch EMR cluster via AWS CLI (quick start for learning)
+
+aws emr create-cluster \
+  --name "shopstream-pipeline-dev" \
+  --release-label emr-6.9.0 \
+  --applications Name=Spark Name=Hadoop Name=Hive \
+  --instance-type m5.xlarge \
+  --instance-count 3 \
+  --instance-groups InstanceGroupType=MASTER,InstanceCount=1,InstanceType=m5.xlarge \
+                    InstanceGroupType=CORE,InstanceCount=2,InstanceType=m5.xlarge,BidPrice=0.10 \
+  --service-role ShopStreamEMRServiceRole \
+  --ec2-attributes InstanceProfile=ShopStreamEMREC2Role \
+  --use-default-roles \
+  --log-uri s3://shopstream-raw-dev/emr-logs/ \
+  --auto-terminate
+
+# Save the cluster ID from the output
+# ClusterId: "j-XXXXXXXXXXXXX"
+
+# Wait for the cluster to reach WAITING state
+aws emr describe-cluster --cluster-id j-XXXXXXXXXXXXX \
+  --query "Cluster.Status.State"
+</code></pre>
+
+<h3>Step 5: Run Your PySpark Job on EMR</h3>
+
+<div class="decision-framework">
+<h3>How to Submit PySpark Jobs to EMR</h3>
+<p>Use <strong>EMR Steps</strong> when you want EMR to manage the lifecycle of your job. EMR runs the step, tracks its status, retries on failure, and logs the output. Steps are the recommended pattern for production pipelines because they integrate with Airflow (via EmrStepSensor) and provide a clear audit trail.</p>
+<p>Use <strong>SSH + spark-submit</strong> when you are developing and debugging. You get immediate feedback, interactive access to logs, and the ability to modify parameters on the fly. This is fine for learning but not for production.</p>
+<p>For this project, start with spark-submit for development, then switch to EMR Steps for the scheduled pipeline.</p>
+</div>
+
+<h3>Step 6: Read, Transform, and Write Data</h3>
+
+<p>Here is the complete PySpark job that reads raw order data from S3, cleans it, and writes it as Parquet to the curated zone. This is the core of your data pipeline.</p>
+
+<pre><code class="language-python"># transform_orders.py - PySpark job for ShopStream
+
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+from pyspark.sql.types import StructType, StructField, StringType, DoubleType, TimestampType
+
+def main():
+    spark = SparkSession.builder \
+        .appName("ShopStream-Orders-Raw-to-Curated") \
+        .config("spark.sql.adaptive.enabled", "true") \
+        .config("spark.sql.adaptive.coalescePartitions.enabled", "true") \
+        .getOrCreate()
+
+    # -------------------------------------------------------
+    # READ: Load raw CSV data from S3 landing zone
+    # -------------------------------------------------------
+    raw_path = "s3://shopstream-raw-dev/orders/"
+
+    # Define schema explicitly - never rely on schema inference in production
+    orders_schema = StructType([
+        StructField("order_id", StringType(), True),
+        StructField("customer_id", StringType(), True),
+        StructField("product_id", StringType(), True),
+        StructField("quantity", DoubleType(), True),
+        StructField("unit_price", DoubleType(), True),
+        StructField("total_amount", DoubleType(), True),
+        StructField("order_timestamp", StringType(), True),  # Read as string, parse below
+        StructField("shipping_address", StringType(), True),
+        StructField("order_status", StringType(), True),
+    ])
+
+    raw_df = spark.read \
+        .format("csv") \
+        .option("header", "true") \
+        .schema(orders_schema) \
+        .load(raw_path)
+
+    print(f"Raw records loaded: {raw_df.count()}")
+
+    # -------------------------------------------------------
+    # TRANSFORM: Clean, validate, and enrich the data
+    # -------------------------------------------------------
+    curated_df = raw_df \
+        .filter(
+            F.col("order_id").isNotNull() &
+            F.col("customer_id").isNotNull() &
+            F.col("product_id").isNotNull()
+        ) \
+        .filter(F.col("quantity") > 0) \
+        .filter(F.col("unit_price") > 0) \
+        .withColumn(
+            "order_timestamp",
+            F.to_timestamp(F.col("order_timestamp"), "yyyy-MM-dd HH:mm:ss")
+        ) \
+        .withColumn(
+            "order_date",
+            F.to_date(F.col("order_timestamp"))
+        ) \
+        .withColumn(
+            "order_hour",
+            F.hour(F.col("order_timestamp"))
+        ) \
+        .withColumn(
+            "recomputed_total",
+            F.round(F.col("quantity") * F.col("unit_price"), 2)
+        ) \
+        .withColumn(
+            "total_discrepancy",
+            F.round(F.abs(F.col("total_amount") - F.col("recomputed_total")), 2)
+        ) \
+        .filter(F.col("total_discrepancy") < 1.0) \
+        .drop("recomputed_total", "total_discrepancy") \
+        .withColumn(
+            "is_high_value",
+            F.when(F.col("total_amount") > 500, True).otherwise(False)
+        )
+
+    print(f"Curated records after cleaning: {curated_df.count()}")
+
+    # -------------------------------------------------------
+    # WRITE: Save as partitioned Parquet in the curated zone
+    # -------------------------------------------------------
+    curated_path = "s3://shopstream-curated-dev/orders/"
+
+    curated_df.write \
+        .mode("overwrite") \
+        .partitionBy("order_date") \
+        .parquet(curated_path)
+
+    print(f"Written to {curated_path}")
+
+    spark.stop()
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+
+<pre><code class="language-python"># Submit the job to EMR as a step
+
+aws emr add-steps \
+  --cluster-id j-XXXXXXXXXXXXX \
+  --steps Type=Spark,Name="Transform-Orders",ActionOnFailure=CONTINUE,\
+Args=[--deploy-mode,cluster,\
+--conf,spark.sql.adaptive.enabled=true,\
+--conf,spark.sql.adaptive.coalescePartitions.enabled=true,\
+s3://shopstream-raw-dev/scripts/transform_orders.py]
+
+# Check step status
+aws emr list-steps --cluster-id j-XXXXXXXXXXXXX
+</code></pre>
+
+<h3>Step 7: Query the Data with Athena</h3>
+
+<p>Once your data is in the curated zone as Parquet, you can query it with Athena without moving it or loading it into a database. First, create a Glue table definition, then query with SQL.</p>
+
+<pre><code class="language-python"># Create a Glue crawler to discover the schema
+aws glue create-crawler \
+  --name shopstream-orders-crawler \
+  --database-name shopstream_dev \
+  --role ShopStreamEMRServiceRole \
+  --targets '{"S3Targets": [{"Path": "s3://shopstream-curated-dev/orders/"}]}' \
+  --schedule '{"ScheduleExpression": "cron(0 2 * * ? *)"}'
+
+# Run the crawler
+aws glue start-crawler --name shopstream-orders-crawler
+
+# Wait for it to complete, then query with Athena
+aws athena start-query-execution \
+  --query-string "SELECT order_status, COUNT(*) as order_count, SUM(total_amount) as revenue FROM orders WHERE order_date = '2024-01-15' GROUP BY order_status ORDER BY revenue DESC" \
+  --result-configuration OutputLocation=s3://shopstream-analytics-dev/athena-results/ \
+  --query-execution-context Database=shopstream_dev
+</code></pre>
+
+<h3>Step 8: Schedule with MWAA (Airflow)</h3>
+
+<p>Running the pipeline manually is fine for learning, but production pipelines run on a schedule. MWAA (Managed Airflow) lets you define your pipeline as code and run it daily.</p>
+
+<pre><code class="language-python"># dags/shopstream_daily_pipeline.py
+
+from airflow import DAG
+from airflow.providers.amazon.aws.sensors.emr import EmrStepSensor
+from airflow.providers.amazon.aws.operators.emr import EmrAddStepsOperator
+from airflow.providers.amazon.aws.sensors.glue_catalog import GlueCatalogSensor
+from datetime import datetime, timedelta
+
+default_args = {
+    "owner": "data-engineering",
+    "depends_on_past": False,
+    "email_on_failure": True,
+    "email": ["data-engineering@shopstream.com"],
+    "retries": 2,
+    "retry_delay": timedelta(minutes=5),
+}
+
+SPARK_STEP = [
+    {
+        "Name": "transform-orders",
+        "ActionOnFailure": "CONTINUE",
+        "HadoopJarStep": {
+            "Jar": "command-runner.jar",
+            "Args": [
+                "spark-submit",
+                "--deploy-mode", "cluster",
+                "--conf", "spark.sql.adaptive.enabled=true",
+                "s3://shopstream-raw-dev/scripts/transform_orders.py",
+            ],
+        },
+    }
+]
+
+with DAG(
+    dag_id="shopstream_daily_pipeline",
+    default_args=default_args,
+    description="Daily order data pipeline for ShopStream",
+    schedule_interval="0 2 * * *",  # Run at 2 AM UTC daily
+    start_date=datetime(2024, 1, 1),
+    catchup=False,
+    max_active_runs=1,
+    tags=["shopstream", "orders", "daily"],
+) as dag:
+
+    # Step 1: Submit the PySpark transform job to EMR
+    submit_transform = EmrAddStepsOperator(
+        task_id="submit_transform_step",
+        job_flow_id="j-XXXXXXXXXXXXX",
+        steps=SPARK_STEP,
+    )
+
+    # Step 2: Wait for the EMR step to complete
+    wait_for_transform = EmrStepSensor(
+        task_id="wait_for_transform",
+        job_flow_id="j-XXXXXXXXXXXXX",
+        step_id="{{ ti.xcom_pull(task_ids='submit_transform_step', key='return_value')[0] }}",
+    )
+
+    # Step 3: Run the Glue crawler to update the catalog
+    # (using a Python callback or BashOperator for simplicity)
+    from airflow.providers.amazon.aws.operators.glue import GlueCrawlerOperator
+
+    run_crawler = GlueCrawlerOperator(
+        task_id="run_glue_crawler",
+        crawler_name="shopstream-orders-crawler",
+    )
+
+    submit_transform >> wait_for_transform >> run_crawler
+</code></pre>
+
+<h3>Step 9: Monitor with CloudWatch</h3>
+
+<p>Set up monitoring and alerting so you know when the pipeline fails without manually checking.</p>
+
+<pre><code class="language-python"># Create a CloudWatch alarm for EMR step failures
+aws cloudwatch put-metric-alarm \
+  --alarm-name "shopstream-emr-step-failed" \
+  --alarm-description "Alert when an EMR step fails" \
+  --metric-name "StepsFailed" \
+  --namespace "AWS/ElasticMapReduce" \
+  --statistic Sum \
+  --period 300 \
+  --threshold 1 \
+  --comparison-operator GreaterThanOrEqualToThreshold \
+  --dimensions Name=JobFlowId,Value=j-XXXXXXXXXXXXX \
+  --evaluation-periods 1 \
+  --alarm-actions arn:aws:sns:us-east-1:123456789012:shopstream-alerts \
+  --treat-missing-data notBreaching
+
+# Create an SNS topic for notifications
+aws sns create-topic --name shopstream-alerts
+aws sns subscribe \
+  --topic-arn arn:aws:sns:us-east-1:123456789012:shopstream-alerts \
+  --protocol email \
+  --notification-endpoint data-engineering@shopstream.com
+</code></pre>
+
+<h3>Step 10: Clean Up to Avoid Charges</h3>
+
+<p>When you finish learning, clean up all resources to avoid ongoing charges. This is critical: an EMR cluster left running overnight can cost $50 or more.</p>
+
+<pre><code class="language-python"># Terminate the EMR cluster
+aws emr terminate-clusters --cluster-ids j-XXXXXXXXXXXXX
+
+# Destroy Terraform-managed resources
+cd terraform
+terraform destroy
+# Type "yes" to confirm
+
+# Verify everything is deleted
+aws s3 ls  # Should not show shopstream buckets
+aws iam list-roles --path-prefix /ShopStream/  # Should be empty
+</code></pre>
+
+<div class="key-concept">
+<h4>Project 1 Cost Estimate</h4>
+<p>Running this project for a few hours of learning:</p>
+<ul>
+<li>EMR cluster (3 x m5.xlarge, 2 hours): approximately $2.50</li>
+<li>S3 storage (10 GB of test data): approximately $0.23/month</li>
+<li>Athena queries (scanning 10 GB): approximately $0.50</li>
+<li>Glue crawler runs: approximately $0.50 (first million objects free)</li>
+<li><strong>Total: under $5 for a complete learning session</strong></li>
+</ul>
+<p>If you forget to terminate the EMR cluster and leave it running for a month: approximately $900. Always clean up.</p>
+</div>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> What You Learned</div>
+<p>This project taught you the complete lifecycle of a cloud data pipeline: AWS account setup, S3 bucket creation with Terraform, IAM role configuration, EMR cluster provisioning, PySpark job execution on EMR, data transformation from raw CSV to curated Parquet, Athena queries against S3 data, Airflow orchestration with MWAA, CloudWatch monitoring, and cost-aware cleanup. These are the fundamental skills of a cloud data engineer. Every senior data engineer does these tasks daily; the difference is that they do them faster, with more automation, and with production-grade reliability.</p>
+</div>
+
+</section>
+
+<section class="difficulty-intermediate">
+<h2 id="project2">Intermediate: End-to-End Cloud Data Pipeline with Lakehouse Architecture</h2>
+
+<h3>Project Scenario</h3>
+
+<p>You are a senior data engineer at CloudMetrics, a SaaS company that provides analytics to enterprise customers. The VP of Data walks into the weekly standup and says: "We need a lakehouse on AWS. It has to replace our on-prem data warehouse, support both batch and near-real-time analytics, and our analysts want sub-second queries on the gold layer." This project walks you through building a production-grade lakehouse from scratch.</p>
+
+<h3>Step 1: Architecture Design -- The Medallion Architecture</h3>
+
+<p>The <span class="term-ref">Medallion Architecture</span> organizes data into three zones of increasing refinement: Bronze (raw, as-is), Silver (cleaned, deduplicated, conformed), and Gold (aggregated, business-ready). This pattern, popularized by Databricks, is the standard for lakehouse implementations because it provides clear data boundaries, supports incremental processing, and makes <span class="term-ref">Data Lineage</span> traceable.</p>
+
+<div class="term-def" data-term="medallion-architecture">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Medallion Architecture</div>
+    <p class="term-def-desc">A data organization pattern that splits a lakehouse into three layers named after metals: Bronze holds raw data exactly as it arrived, Silver holds cleaned and deduplicated data, and Gold holds business-ready aggregates. Each layer adds refinement and trust, so consumers always query the right level for their needs — analysts use Gold, engineers debug in Bronze, and everyone trusts Silver as the single source of truth.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="data-lineage">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Data Lineage</div>
+    <p class="term-def-desc">A record of where data came from, how it was transformed, and where it ended up. Data lineage lets you trace any number in a dashboard back through every transformation step to its original source. It is essential for debugging wrong numbers, auditing compliance, and understanding the impact when a source system changes.</p>
+  </div>
+</div>
+
+<div class="arch-diagram">
+<pre>
+                  +-------------+
+                  |  Data       |
+                  |  Sources    |
+                  +------+------+
+                         |
+            +------------+------------+
+            |                         |
+     +------v------+          +------v------+
+     | Kinesis      |          | DMS (CDC)   |
+     | Firehose     |          | from RDS    |
+     +------+------+          +------+------+
+            |                         |
+            +------------+------------+
+                         |
+                +--------v--------+
+                |    S3 / Bronze   |
+                |  (raw data as-   |
+                |   received)      |
+                +--------+--------+
+                         |
+                +--------v--------+
+                |  PySpark on EMR  |
+                |  Clean, dedup,  |
+                |  conform schema |
+                +--------+--------+
+                         |
+                +--------v--------+
+                |    S3 / Silver   |
+                |  (Delta Lake    |
+                |   tables)        |
+                +--------+--------+
+                         |
+                +--------v--------+
+                |  PySpark on EMR  |
+                |  Aggregate,      |
+                |  business logic |
+                +--------+--------+
+                         |
+                +--------v--------+
+                |    S3 / Gold     |
+                |  (Delta Lake    |
+                |   tables)        |
+                +--------+--------+
+                         |
+            +------------+------------+
+            |                         |
+     +------v------+          +------v------+
+     | Dremio      |          | Athena /    |
+     | (sub-second |          | QuickSight  |
+     |  queries)   |          | (ad-hoc)    |
+     +-------------+          +-------------+
+</pre>
+</div>
+
+<div class="decision-framework">
+<h3>Delta Lake vs Iceberg vs Hudi</h3>
+<p>Use <strong>Delta Lake</strong> when:</p>
+<ul>
+<li>You are already in the Databricks or EMR ecosystem. Delta Lake has first-class support in both.</li>
+<li>You want the simplest setup. Delta Lake requires minimal configuration: add the Delta JAR to your Spark session and start writing.</li>
+<li>You need the MERGE operation for upserts. Delta Lake's MERGE is the most mature and performant implementation among the three formats.</li>
+<li>Your team has existing PySpark code. Delta Lake integrates seamlessly with the PySpark API you already know.</li>
+</ul>
+<p>Use <strong>Apache Iceberg</strong> when:</p>
+<ul>
+<li>You need multi-engine compatibility. Iceberg works with Spark, Flink, Trino, Presto, Dremio, and others through a standardized table format.</li>
+<li>You want open governance. Iceberg is an Apache project with broad industry support (Apple, Netflix, AWS).</li>
+<li>You need time-travel and snapshot isolation across engines. Iceberg's snapshot model is the most flexible.</li>
+<li>AWS Glue and Athena have native Iceberg support, making it the AWS-preferred open table format.</li>
+</ul>
+<p>Use <strong>Apache Hudi</strong> when:</p>
+<ul>
+<li>Your primary use case is streaming ingestion with frequent upserts. Hudi was designed for incremental processing from the start.</li>
+<li>You need built-in compaction and cleaning services. Hudi manages file sizes and old versions automatically.</li>
+<li>You are building a CDC (change data capture) pipeline from a transactional database.</li>
+</ul>
+<p><strong>For this project, use Delta Lake.</strong> It has the best PySpark integration, the simplest setup on EMR, and the MERGE operation you will need for Silver and Gold layers. If you were building for maximum engine compatibility (e.g., querying from Trino and Dremio simultaneously), Iceberg would be the better choice.</p>
+</div>
+
+<h3>Step 2: Infrastructure with Terraform Modules</h3>
+
+<p>This project requires significantly more infrastructure than Project 1. You need a VPC, S3 buckets across three zones, IAM roles, an EMR cluster with Delta Lake support, MWAA for orchestration, and a Glue catalog. You will organize this using Terraform modules.</p>
+
+<pre><code class="language-python"># terraform/main.tf - Lakehouse infrastructure
+
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+
+  backend "s3" {
+    bucket         = "cloudmetrics-terraform-state"
+    key            = "lakehouse/terraform.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "terraform-state-lock"
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+}
+
+# -------------------------------------------------------
+# VPC Module
+# -------------------------------------------------------
+module "vpc" {
+  source = "./modules/vpc"
+
+  vpc_cidr        = var.vpc_cidr
+  environment     = var.environment
+  project_name    = var.project_name
+}
+
+# -------------------------------------------------------
+# S3 Data Lake Zones
+# -------------------------------------------------------
+module "bronze_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name  = "${var.project_name}-bronze-${var.environment}"
+  environment  = var.environment
+  enable_lifecycle = true
+}
+
+module "silver_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name  = "${var.project_name}-silver-${var.environment}"
+  environment  = var.environment
+  enable_lifecycle = true
+}
+
+module "gold_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name                            = "${var.project_name}-gold-${var.environment}"
+  environment                            = var.environment
+  enable_lifecycle                       = true
+  noncurrent_version_expiration_days     = 30
+}
+
+# -------------------------------------------------------
+# Glue Catalog Database
+# -------------------------------------------------------
+resource "aws_glue_catalog_database" "lakehouse" {
+  name = "${var.project_name}_${var.environment}"
+}
+
+# -------------------------------------------------------
+# IAM Roles
+# -------------------------------------------------------
+module "emr_iam_roles" {
+  source = "./modules/emr-iam-roles"
+
+  project_name    = var.project_name
+  environment     = var.environment
+  bronze_bucket_arn  = module.bronze_bucket.bucket_arn
+  silver_bucket_arn  = module.silver_bucket.bucket_arn
+  gold_bucket_arn    = module.gold_bucket.bucket_arn
+  glue_database_arn  = aws_glue_catalog_database.lakehouse.arn
+}
+
+# -------------------------------------------------------
+# EMR Cluster with Delta Lake
+# -------------------------------------------------------
+resource "aws_emr_cluster" "lakehouse" {
+  name          = "${var.project_name}-emr-${var.environment}"
+  release_label = var.emr_release_label
+  applications  = ["Spark", "Hadoop", "Hive", "JupyterHub"]
+
+  service_role = module.emr_iam_roles.service_role_arn
+
+  ec2_attributes {
+    instance_profile                     = module.emr_iam_roles.instance_profile_arn
+    subnet_id                            = module.vpc.private_subnet_ids[0]
+    emr_managed_master_security_group   = module.vpc.emr_master_sg_id
+    emr_managed_slave_security_group     = module.vpc.emr_core_sg_id
+  }
+
+  master_instance_group {
+    instance_type  = var.emr_master_instance_type
+    instance_count = 1
+  }
+
+  core_instance_group {
+    instance_type  = var.emr_core_instance_type
+    instance_count = var.emr_core_instance_count
+
+    ebs_config {
+      size = var.emr_ebs_size
+      type = "gp3"
+    }
+
+    bid_price = var.use_spot ? "0.15" : null
+  }
+
+  bootstrap_action {
+    path = "s3://${var.project_name}-bootstrap-${var.environment}/install-delta.sh"
+    name = "install-delta-lake"
+  }
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+# -------------------------------------------------------
+# MWAA Environment
+# -------------------------------------------------------
+resource "aws_mwaa_environment" "orchestration" {
+  name              = "${var.project_name}-airflow-${var.environment}"
+  airflow_version   = "2.8.1"
+
+  source_bucket_arn = "arn:aws:s3:::${var.project_name}-dags-${var.environment}"
+  dag_s3_path       = "dags/"
+
+  execution_role_arn = module.mwaa_iam_role.role_arn
+
+  network_configuration {
+    security_group_ids = [module.vpc.mwaa_sg_id]
+    subnet_ids         = module.vpc.private_subnet_ids
+  }
+
+  environment_variables = {
+    ENVIRONMENT      = var.environment
+    BRONZE_BUCKET    = module.bronze_bucket.bucket_name
+    SILVER_BUCKET    = module.silver_bucket.bucket_name
+    GOLD_BUCKET      = module.gold_bucket.bucket_name
+    GLUE_DATABASE    = aws_glue_catalog_database.lakehouse.name
+    EMR_CLUSTER_ID   = aws_emr_cluster.lakehouse.id
+  }
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+# MWAA IAM role module
+module "mwaa_iam_role" {
+  source = "./modules/mwaa-iam-role"
+
+  project_name = var.project_name
+  environment  = var.environment
+}
+
+# -------------------------------------------------------
+# Lake Formation (access control for the lakehouse)
+# -------------------------------------------------------
+resource "aws_lakeformation_resource" "bronze" {
+  arn = module.bronze_bucket.bucket_arn
+}
+
+resource "aws_lakeformation_resource" "silver" {
+  arn = module.silver_bucket.bucket_arn
+}
+
+resource "aws_lakeformation_resource" "gold" {
+  arn = module.gold_bucket.bucket_arn
+}
+</code></pre>
+
+<h3>Step 3: Ingestion Layer</h3>
+
+<p>Real lakehouses have multiple ingestion paths. For batch data, files land in the Bronze zone via S3 event notifications or direct upload. For streaming data, Kinesis Firehose delivers to S3 automatically. For <span class="term-ref">Change Data Capture</span> from databases, DMS replicates changes in near-real-time.</p>
+
+<div class="term-def" data-term="change-data-capture">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Change Data Capture (CDC)</div>
+    <p class="term-def-desc">A technique for tracking every insert, update, and delete that happens in a database and replicating those changes to another system in real time. Instead of periodically dumping the entire database, CDC reads the database's transaction log and ships only the rows that changed. This keeps your data lake in sync with your operational database with minimal latency and without hammering the source system with full-table scans.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># Kinesis Firehose delivering clickstream events to S3/Bronze
+
+resource "aws_kinesis_firehose_delivery_stream" "clickstream" {
+  name        = "cloudmetrics-clickstream"
+  destination = "extended_s3"
+
+  extended_s3_configuration {
+    bucket_arn = module.bronze_bucket.bucket_arn
+    prefix     = "clickstream/year=!{timestamp:yyyy}/month=!{timestamp:MM}/day=!{timestamp:dd}/"
+    error_output_prefix = "errors/!{firehose:error-output-type}/year=!{timestamp:yyyy}/month=!{timestamp:MM}/day=!{timestamp:dd}/"
+
+    buffering_size     = 128  # MB
+    buffering_interval = 300  # seconds (5 minutes)
+
+    compression_format = "GZIP"
+
+    role_arn = module.emr_iam_roles.firehose_role_arn
+  }
+}
+
+# DMS for CDC from the production RDS database to S3/Bronze
+
+resource "aws_dms_endpoint" "source_rds" {
+  endpoint_id   = "source-rds"
+  endpoint_type = "source"
+  engine_name   = "postgres"
+
+  server_name = var.rds_endpoint
+  port        = 5432
+  database_name = "cloudmetrics_prod"
+
+  username = jsondecode(data.aws_secretsmanager_secret_version.db_creds.secret_string)["username"]
+  password = jsondecode(data.aws_secretsmanager_secret_version.db_creds.secret_string)["password"]
+}
+
+resource "aws_dms_endpoint" "s3_target" {
+  endpoint_id   = "s3-bronze-target"
+  endpoint_type = "target"
+  engine_name  = "s3"
+
+  s3_settings {
+    bucket_name             = module.bronze_bucket.bucket_name
+    bucket_folder           = "cdc"
+    compression_type        = "GZIP"
+    data_format             = "parquet"
+    parquet_timestamp_in миллисекунд = true
+  }
+}
+
+resource "aws_dms_replication_task" "cdc_to_s3" {
+  replication_task_id      = "cdc-to-s3-bronze"
+  replication_task_settings = jsonencode({
+    "Logging": {
+      "EnableLogging": true,
+      "LogComponent": "TRANSFORM",
+      "LogLevel": "LOGGER_INFO"
+    }
+  })
+  source_endpoint_arn  = aws_dms_endpoint.source_rds.arn
+  target_endpoint_arn  = aws_dms_endpoint.s3_target.arn
+  replication_instance_arn = aws_dms_replication_instance.main.arn
+  migration_type        = "full-load-and-cdc"
+
+  table_mappings = jsonencode({
+    rules = [{
+      "rule-type": "selection",
+      "rule-id": "1",
+      "rule-name": "include-all",
+      "object-locator": {
+        "schema-name": "public",
+        "table-name": "%"
+      },
+      "rule-action": "include"
+    }]
+  })
+}
+</code></pre>
+
+<div class="decision-framework">
+<h3>When to Use Kinesis vs DMS vs Batch Ingestion</h3>
+<p>Use <strong>Kinesis Data Firehose</strong> when you have streaming event data (clickstream, IoT sensor readings, application logs) that needs to land in S3 with minimal latency. Firehose buffers data and writes it to S3 in Parquet, ORC, or JSON format at configurable intervals. You do not write code; you configure a delivery stream.</p>
+<p>Use <strong>DMS (Database Migration Service)</strong> when you need to replicate data from a relational database (PostgreSQL, MySQL, Oracle) to S3 with change data capture. DMS reads the database transaction log and replicates inserts, updates, and deletes to S3 as they happen. This is the standard pattern for keeping your lakehouse in sync with operational databases.</p>
+<p>Use <strong>Batch ingestion</strong> when data arrives in files (CSV, JSON, Parquet) at scheduled intervals -- daily feeds from partners, weekly exports from legacy systems, or bulk data loads. Batch ingestion is the simplest pattern: upload files to S3/Bronze and trigger a PySpark job.</p>
+<p>Most lakehouses use all three. Clickstream events flow through Firehose. Database changes flow through DMS. Partner data arrives as files via S3 uploads.</p>
+</div>
+
+<h3>Step 4: Bronze to Silver Transformation with Delta Lake MERGE</h3>
+
+<p>The Bronze-to-Silver transformation is where the heavy lifting happens: schema enforcement, data cleaning, deduplication, and conformance. With Delta Lake, you use the MERGE operation to upsert records -- updating existing records and inserting new ones in a single atomic operation.</p>
+
+<pre><code class="language-python"># bronze_to_silver_orders.py - Delta Lake MERGE for Silver layer
+
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+def main():
+    spark = SparkSession.builder \
+        .appName("CloudMetrics-Bronze-to-Silver-Orders") \
+        .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension") \
+        .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog") \
+        .config("spark.sql.adaptive.enabled", "true") \
+        .config("spark.sql.adaptive.coalescePartitions.enabled", "true") \
+        .config("spark.databricks.delta.merge.repartitionBeforeWrite.enabled", "true") \
+        .getOrCreate()
+
+    # -------------------------------------------------------
+    # READ: Load raw order data from Bronze
+    # -------------------------------------------------------
+    bronze_path = "s3://cloudmetrics-bronze-dev/cdc/public/orders/"
+
+    raw_df = spark.read \
+        .format("parquet") \
+        .load(bronze_path)
+
+    # Filter CDC metadata columns and keep only actual data columns
+    # DMS adds Op (I=Insert, U=Update, D=Delete) and metadata columns
+    data_df = raw_df.filter(F.col("Op").isin("I", "U"))  # Ignore deletes for now
+
+    # -------------------------------------------------------
+    # TRANSFORM: Clean and conform the data
+    # -------------------------------------------------------
+    silver_df = data_df \
+        .select(
+            F.col("order_id"),
+            F.col("customer_id"),
+            F.col("product_id"),
+            F.col("quantity").cast("int"),
+            F.col("unit_price").cast("decimal(10,2)"),
+            F.col("total_amount").cast("decimal(10,2)"),
+            F.to_timestamp(F.col("order_timestamp")).alias("order_timestamp"),
+            F.col("order_status"),
+            F.col("shipping_city"),
+            F.col("shipping_state"),
+            F.col("shipping_country"),
+        ) \
+        .filter(
+            F.col("order_id").isNotNull() &
+            F.col("customer_id").isNotNull() &
+            F.col("quantity") > 0
+        ) \
+        .withColumn(
+            "order_date",
+            F.to_date(F.col("order_timestamp"))
+        ) \
+        .withColumn(
+            "processing_timestamp",
+            F.current_timestamp()
+        )
+
+    # Deduplicate by taking the latest record for each order_id
+    from pyspark.sql.window import Window
+
+    dedup_window = Window.partitionBy("order_id").orderBy(F.col("order_timestamp").desc())
+    silver_df = silver_df \
+        .withColumn("row_num", F.row_number().over(dedup_window)) \
+        .filter(F.col("row_num") == 1) \
+        .drop("row_num")
+
+    # -------------------------------------------------------
+    # WRITE: MERGE into the Silver Delta table
+    # -------------------------------------------------------
+    silver_table_path = "s3://cloudmetrics-silver-dev/orders/"
+    silver_table_name = "cloudmetrics.silver_orders"
+
+    # Check if the Delta table already exists
+    from delta import DeltaTable
+
+    if DeltaTable.isDeltaTable(spark, silver_table_path):
+        # Table exists: MERGE new/updated records
+        delta_table = DeltaTable.forPath(spark, silver_table_path)
+
+        delta_table.alias("target") \
+            .merge(
+                silver_df.alias("source"),
+                "target.order_id = source.order_id"
+            ) \
+            .whenMatchedUpdate(
+                condition="source.order_timestamp > target.order_timestamp",
+                set={
+                    "customer_id": "source.customer_id",
+                    "product_id": "source.product_id",
+                    "quantity": "source.quantity",
+                    "unit_price": "source.unit_price",
+                    "total_amount": "source.total_amount",
+                    "order_timestamp": "source.order_timestamp",
+                    "order_status": "source.order_status",
+                    "shipping_city": "source.shipping_city",
+                    "shipping_state": "source.shipping_state",
+                    "shipping_country": "source.shipping_country",
+                    "order_date": "source.order_date",
+                    "processing_timestamp": "source.processing_timestamp",
+                }
+            ) \
+            .whenNotMatchedInsertAll() \
+            .execute()
+    else:
+        # Table does not exist: create it
+        silver_df.write \
+            .format("delta") \
+            .partitionBy("order_date") \
+            .save(silver_table_path)
+
+    # Register the table in the Glue catalog
+    spark.sql(f"""
+        CREATE TABLE IF NOT EXISTS {silver_table_name}
+        USING DELTA
+        LOCATION '{silver_table_path}'
+    """)
+
+    # Optimize the Delta table for better query performance
+    spark.sql(f"OPTIMIZE {silver_table_name}")
+
+    spark.stop()
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+
+<h3>Step 5: Silver to Gold Transformation</h3>
+
+<p>The Gold layer contains aggregated, business-ready data. This is what analysts and BI tools query. It is typically dimensional models (star schema) or wide aggregate tables.</p>
+
+<pre><code class="language-python"># silver_to_gold_daily_revenue.py
+
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+def main():
+    spark = SparkSession.builder \
+        .appName("CloudMetrics-Silver-to-Gold-DailyRevenue") \
+        .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension") \
+        .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.catalog.DeltaCatalog") \
+        .getOrCreate()
+
+    # Read from Silver
+    silver_orders = spark.read \
+        .format("delta") \
+        .load("s3://cloudmetrics-silver-dev/orders/")
+
+    # Aggregate to daily revenue by product and region
+    daily_revenue = silver_orders \
+        .filter(F.col("order_status") == "completed") \
+        .groupBy(
+            F.col("order_date"),
+            F.col("product_id"),
+            F.col("shipping_state"),
+        ) \
+        .agg(
+            F.countDistinct("order_id").alias("order_count"),
+            F.sum("quantity").alias("total_quantity"),
+            F.sum("total_amount").alias("total_revenue"),
+            F.avg("total_amount").alias("avg_order_value"),
+        ) \
+        .withColumn("processing_timestamp", F.current_timestamp())
+
+    # Write to Gold as a Delta table
+    gold_path = "s3://cloudmetrics-gold-dev/daily_revenue/"
+    gold_table = "cloudmetrics.gold_daily_revenue"
+
+    daily_revenue.write \
+        .format("delta") \
+        .mode("overwrite") \
+        .partitionBy("order_date") \
+        .save(gold_path)
+
+    spark.sql(f"""
+        CREATE TABLE IF NOT EXISTS {gold_table}
+        USING DELTA
+        LOCATION '{gold_path}'
+    """)
+
+    # Z-order by product_id for faster filtered queries
+    spark.sql(f"OPTIMIZE {gold_table} ZORDER BY (product_id)")
+
+    spark.stop()
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+
+<h3>Step 6: Dremio Setup for Sub-Second Queries</h3>
+
+<p>Dremio connects to your S3 Gold layer and provides sub-second SQL queries through data reflections (essentially materialized views that Dremio manages automatically). Your analysts can query Gold tables from Dremio using the SQL they already know.</p>
+
+<pre><code class="language-python"># Dremio SQL - Connect to S3 Gold layer and create data reflections
+
+-- Step 1: Create a connection to S3 (done in Dremio UI or via API)
+-- In Dremio UI: Settings -> Sources -> Add Source -> Amazon S3
+-- Configuration:
+--   Access Key: [IAM access key with S3 read access]
+--   Secret Key: [IAM secret key]
+--   Encryption: SSE-S3
+--   Root Path: cloudmetrics-gold-dev/
+
+-- Step 2: Promote the daily_revenue folder to a dataset
+-- In Dremio UI: Navigate to the S3 source, find daily_revenue folder,
+-- click "Format" -> Parquet -> Save
+
+-- Step 3: Create a reflection for sub-second queries
+-- This is Dremio's secret weapon: automatic materialized views
+
+ALTER TABLE gold.daily_revenue
+CREATE RAW REFLECTION daily_revenue_fast
+USING DISPLAY (
+  order_date, product_id, shipping_state,
+  order_count, total_quantity, total_revenue, avg_order_value
+)
+PARTITION BY (order_date);
+
+-- Step 4: Query with sub-second response times
+SELECT
+  product_id,
+  shipping_state,
+  SUM(total_revenue) as monthly_revenue,
+  SUM(order_count) as monthly_orders
+FROM gold.daily_revenue
+WHERE order_date BETWEEN '2024-01-01' AND '2024-01-31'
+GROUP BY product_id, shipping_state
+ORDER BY monthly_revenue DESC
+LIMIT 20;
+
+-- Dremio uses the reflection to answer this query in under 1 second
+-- instead of scanning all the Parquet files in S3.
+</code></pre>
+
+<div class="callout tip">
+<div class="callout-title"><span class="callout-key">&#8594;</span> Dremio vs Athena for the Gold Layer</div>
+<p>Use <strong>Dremio</strong> when your analysts need sub-second query performance on the same datasets repeatedly. Dremio's data reflections cache and pre-aggregate data, so subsequent queries on the same tables are dramatically faster. This is ideal for dashboards that refresh frequently or analysts who run many queries against the same Gold tables.</p>
+<p>Use <strong>Athena</strong> when you need occasional ad-hoc queries with no setup. Athena queries S3 directly every time, so performance depends on data size and format. For a 100 GB Gold table, Athena typically takes 10-30 seconds. For a Dremio-accelerated query on the same table with a reflection, response time is under 1 second. The trade-off is that Dremio requires a running cluster (cost) while Athena is pay-per-query (no fixed cost).</p>
+</div>
+
+<h3>Step 7: Orchestration with MWAA -- Full Airflow DAG</h3>
+
+<p>This DAG orchestrates the entire lakehouse pipeline: Bronze ingestion, Silver transformation, Gold aggregation, <span class="term-ref">Data Quality Gate</span>s, and notifications.</p>
+
+<div class="term-def" data-term="data-quality-gate">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Data Quality Gate</div>
+    <p class="term-def-desc">A checkpoint in a data pipeline that runs validation rules on the data and blocks downstream processing if those rules fail. Instead of letting bad data propagate from Silver to Gold, a data quality gate stops the pipeline, alerts the team, and forces investigation. Think of it as a bouncer at a club door — only data that meets the standards gets through.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># dags/cloudmetrics_lakehouse_pipeline.py
+
+from airflow import DAG
+from airflow.providers.amazon.aws.operators.emr import EmrAddStepsOperator
+from airflow.providers.amazon.aws.sensors.emr import EmrStepSensor
+from airflow.providers.amazon.aws.operators.glue import GlueCrawlerOperator
+from airflow.operators.python import PythonOperator, BranchPythonOperator
+from airflow.operators.empty import EmptyOperator
+from airflow.providers.amazon.aws.operators.sns import SnsPublishOperator
+from datetime import datetime, timedelta
+import boto3
+
+default_args = {
+    "owner": "data-engineering",
+    "depends_on_past": True,
+    "email_on_failure": True,
+    "email": ["data-eng@cloudmetrics.com"],
+    "retries": 3,
+    "retry_delay": timedelta(minutes=10),
+}
+
+EMR_CLUSTER_ID = "j-XXXXXXXXXXXXX"
+SNS_TOPIC_ARN = "arn:aws:sns:us-east-1:123456789012:cloudmetrics-pipeline-alerts"
+
+BRONZE_TO_SILVER_STEP = [{
+    "Name": "bronze-to-silver-orders",
+    "ActionOnFailure": "CANCEL_AND_WAIT",
+    "HadoopJarStep": {
+        "Jar": "command-runner.jar",
+        "Args": [
+            "spark-submit",
+            "--deploy-mode", "cluster",
+            "--conf", "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
+            "--conf", "spark.sql.catalog.spark_catalog=org.apache.spark.sql.catalog.DeltaCatalog",
+            "--conf", "spark.sql.adaptive.enabled=true",
+            "--py-files", "s3://cloudmetrics-dags-dev/scripts/utils.zip",
+            "s3://cloudmetrics-dags-dev/scripts/bronze_to_silver_orders.py",
+        ],
+    },
+}]
+
+SILVER_TO_GOLD_STEP = [{
+    "Name": "silver-to-gold-daily-revenue",
+    "ActionOnFailure": "CANCEL_AND_WAIT",
+    "HadoopJarStep": {
+        "Jar": "command-runner.jar",
+        "Args": [
+            "spark-submit",
+            "--deploy-mode", "cluster",
+            "--conf", "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension",
+            "--conf", "spark.sql.catalog.spark_catalog=org.apache.spark.sql.catalog.DeltaCatalog",
+            "s3://cloudmetrics-dags-dev/scripts/silver_to_gold_daily_revenue.py",
+        ],
+    },
+}]
+
+def run_data_quality_check(**kwargs):
+    """Run Great Expectations data quality validation."""
+    import great_expectations as gx
+
+    context = gx.get_context()
+    suite = context.get_expectation_suite("silver_orders_suite")
+    batch_request = {
+        "datasource_name": "silver_orders_datasource",
+        "data_connector_name": "default_runtime_data_connector",
+        "data_asset_name": "silver_orders",
+    }
+    checkpoint = context.get_checkpoint("silver_orders_checkpoint")
+    result = checkpoint.run(batch_request=batch_request)
+
+    # Push result to XCom for branching
+    passed = result["run_results"][list(result["run_results"].keys())[0]]["validation_result"]["success"]
+    kwargs["ti"].xcom_push(key="dq_passed", value=passed)
+    return passed
+
+def decide_branch(**kwargs):
+    """Branch based on data quality check result."""
+    dq_passed = kwargs["ti"].xcom_pull(task_ids="data_quality_check", key="dq_passed")
+    if dq_passed:
+        return "silver_to_gold"
+    else:
+        return "notify_dq_failure"
+
+with DAG(
+    dag_id="cloudmetrics_lakehouse_pipeline",
+    default_args=default_args,
+    description="End-to-end lakehouse pipeline: Bronze -> Silver -> Gold -> DQ -> Notify",
+    schedule_interval="0 3 * * *",  # 3 AM UTC daily
+    start_date=datetime(2024, 1, 1),
+    catchup=False,
+    max_active_runs=1,
+    tags=["cloudmetrics", "lakehouse", "daily"],
+) as dag:
+
+    start = EmptyOperator(task_id="start")
+
+    # Step 1: Bronze to Silver
+    submit_bronze_to_silver = EmrAddStepsOperator(
+        task_id="submit_bronze_to_silver",
+        job_flow_id=EMR_CLUSTER_ID,
+        steps=BRONZE_TO_SILVER_STEP,
+    )
+
+    wait_bronze_to_silver = EmrStepSensor(
+        task_id="wait_bronze_to_silver",
+        job_flow_id=EMR_CLUSTER_ID,
+        step_id="{{ ti.xcom_pull(task_ids='submit_bronze_to_silver', key='return_value')[0] }}",
+    )
+
+    # Step 2: Data quality check
+    data_quality_check = PythonOperator(
+        task_id="data_quality_check",
+        python_callable=run_data_quality_check,
+        provide_context=True,
+    )
+
+    # Step 3: Branch based on DQ result
+    decide = BranchPythonOperator(
+        task_id="decide_dq_branch",
+        python_callable=decide_branch,
+        provide_context=True,
+    )
+
+    # Step 4a: If DQ passes, continue to Silver-to-Gold
+    submit_silver_to_gold = EmrAddStepsOperator(
+        task_id="submit_silver_to_gold",
+        job_flow_id=EMR_CLUSTER_ID,
+        steps=SILVER_TO_GOLD_STEP,
+    )
+
+    wait_silver_to_gold = EmrStepSensor(
+        task_id="wait_silver_to_gold",
+        job_flow_id=EMR_CLUSTER_ID,
+        step_id="{{ ti.xcom_pull(task_ids='submit_silver_to_gold', key='return_value')[0] }}",
+    )
+
+    # Step 5: Run Glue crawler to update catalog
+    run_crawler = GlueCrawlerOperator(
+        task_id="run_glue_crawler",
+        crawler_name="cloudmetrics-lakehouse-crawler",
+    )
+
+    # Step 6: Success notification
+    notify_success = SnsPublishOperator(
+        task_id="notify_success",
+        target_arn=SNS_TOPIC_ARN,
+        subject="Lakehouse Pipeline Succeeded",
+        message="The daily lakehouse pipeline completed successfully. Gold tables are updated.",
+    )
+
+    # Step 4b: If DQ fails, notify
+    notify_dq_failure = SnsPublishOperator(
+        task_id="notify_dq_failure",
+        target_arn=SNS_TOPIC_ARN,
+        subject="DATA QUALITY FAILURE - Lakehouse Pipeline",
+        message="Data quality checks failed on Silver layer. Gold update skipped. Investigate immediately.",
+    )
+
+    end = EmptyOperator(task_id="end", trigger_rule="none_failed_min_one_success")
+
+    # Define the DAG structure
+    start >> submit_bronze_to_silver >> wait_bronze_to_silver >> data_quality_check
+    data_quality_check >> decide
+    decide >> submit_silver_to_gold >> wait_silver_to_gold >> run_crawler >> notify_success >> end
+    decide >> notify_dq_failure >> end
+</code></pre>
+
+<h3>Step 8: Data Quality with Great Expectations</h3>
+
+<pre><code class="language-python"># great_expectations/checkpoints/silver_orders_checkpoint.py
+
+import great_expectations as gx
+from great_expectations.core.batch import RuntimeBatchRequest
+
+# Define expectations for the Silver orders table
+context = gx.get_context()
+
+# Create expectation suite
+suite = context.add_expectation_suite("silver_orders_suite")
+
+# Add expectations
+suite.add_expectation({
+    "expectation_type": "expect_column_to_not_be_null",
+    "kwargs": {"column": "order_id"}
+})
+suite.add_expectation({
+    "expectation_type": "expect_column_to_not_be_null",
+    "kwargs": {"column": "customer_id"}
+})
+suite.add_expectation({
+    "expectation_type": "expect_column_values_to_be_between",
+    "kwargs": {"column": "quantity", "min_value": 1, "max_value": 10000}
+})
+suite.add_expectation({
+    "expectation_type": "expect_column_values_to_be_between",
+    "kwargs": {"column": "total_amount", "min_value": 0, "max_value": 1000000}
+})
+suite.add_expectation({
+    "expectation_type": "expect_column_values_to_be_in_set",
+    "kwargs": {"column": "order_status", "value_set": ["pending", "processing", "shipped", "completed", "cancelled", "refunded"]}
+})
+suite.add_expectation({
+    "expectation_type": "expect_column_values_to_match_regex",
+    "kwargs": {"column": "order_id", "regex": "^ORD-[A-Z0-9]{8,12}$"}
+})
+suite.add_expectation({
+    "expectation_type": "expect_table_row_count_to_be_between",
+    "kwargs": {"min_value": 100, "max_value": 10000000}
+})
+
+suite.add_expectation({
+    "expectation_type": "expect_column_values_to_be_unique",
+    "kwargs": {"column": "order_id"}
+})
+
+context.add_or_update_expectation_suite(suite)
+</code></pre>
+
+<h3>Step 9: Security with Lake Formation</h3>
+
+<pre><code class="language-python"># Lake Formation permissions - fine-grained access control
+
+# Grant analysts read-only access to Gold tables only
+resource "aws_lakeformation_permissions" "analyst_gold_read" {
+  principal = "arn:aws:iam::123456789012:role/AnalystRole"
+
+  permissions = ["SELECT"]
+
+  table_with_columns {
+    database_name = aws_glue_catalog_database.lakehouse.name
+    table_name    = "gold_daily_revenue"
+  }
+}
+
+# Grant data engineers full access to Silver and Gold
+resource "aws_lakeformation_permissions" "data_engineer_full" {
+  principal = "arn:aws:iam::123456789012:role/DataEngineerRole"
+
+  permissions = ["ALL"]
+
+  table_with_columns {
+    database_name = aws_glue_catalog_database.lakehouse.name
+    table_name    = "silver_orders"
+  }
+}
+
+# Column-level security: hide PII from analysts
+resource "aws_lakeformation_permissions" "analyst_no_pii" {
+  principal = "arn:aws:iam::123456789012:role/AnalystRole"
+
+  permissions = ["SELECT"]
+
+  table_with_columns {
+    database_name = aws_glue_catalog_database.lakehouse.name
+    table_name    = "silver_orders"
+
+    # Analysts can see these columns only
+    column_names = [
+      "order_id", "product_id", "quantity",
+      "total_amount", "order_status", "order_date",
+      "shipping_state", "shipping_country"
+    ]
+    # PII columns like customer_id and shipping_city are excluded
+  }
+}
+
+# S3 encryption with KMS for production
+resource "aws_kms_key" "lakehouse" {
+  description             = "KMS key for CloudMetrics lakehouse encryption"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+}
+
+# Update S3 bucket encryption to use KMS
+resource "aws_s3_bucket_server_side_encryption_configuration" "gold_kms" {
+  bucket = module.gold_bucket.bucket_name
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = aws_kms_key.lakehouse.arn
+    }
+    bucket_key_enabled = true  # Reduces KMS API costs by 99%
+  }
+}
+</code></pre>
+
+<h3>Step 10: Monitoring, Alerting, and Cost Tracking</h3>
+
+<pre><code class="language-python"># CloudWatch dashboard for the lakehouse pipeline
+
+resource "aws_cloudwatch_dashboard" "lakehouse" {
+  dashboard_name = "CloudMetrics-Lakehouse"
+
+  dashboard_body = jsonencode({
+    widgets = [
+      {
+        type = "metric"
+        properties = {
+          title   = "EMR Steps - Success vs Failure"
+          metrics = [
+            ["AWS/ElasticMapReduce", "StepsSucceeded", "JobFlowId", aws_emr_cluster.lakehouse.id],
+            [".", "StepsFailed", ".", "."],
+          ]
+          period = 300
+          stat   = "Sum"
+        }
+      },
+      {
+        type = "metric"
+        properties = {
+          title   = "S3 Data Volume (GB)"
+          metrics = [
+            ["AWS/S3", "BucketSizeBytes", "BucketName", module.bronze_bucket.bucket_name, "StorageType", "StandardStorage"],
+            [".", ".", ".", module.silver_bucket.bucket_name, ".", "."],
+            [".", ".", ".", module.gold_bucket.bucket_name, ".", "."],
+          ]
+          period = 86400
+          stat   = "Average"
+        }
+      },
+    ]
+  })
+}
+
+# AWS Budget alert - notify when spending exceeds threshold
+resource "aws_budgets_budget" "lakehouse" {
+  name         = "cloudmetrics-lakehouse-monthly"
+  budget_type  = "COST"
+  limit_amount = "2000"
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 80
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "ACTUAL"
+    subscriber_email_addresses = ["finance@cloudmetrics.com"]
+  }
+
+  notification {
+    comparison_operator        = "GREATER_THAN"
+    threshold                  = 100
+    threshold_type             = "PERCENTAGE"
+    notification_type          = "FORECASTED"
+    subscriber_email_addresses = ["finance@cloudmetrics.com", "data-eng@cloudmetrics.com"]
+  }
+}
+</code></pre>
+
+<h3>Step 11: CI/CD Pipeline</h3>
+
+<p>A CI/CD pipeline automates the path from code commit to production deployment. For infrastructure, this means running Terraform plan on every pull request and Terraform apply on merge. For PySpark jobs, this means linting, testing, and packaging. For Airflow DAGs, this means syntax validation. Two patterns make CI/CD safer in data engineering: <span class="term-ref">Blue/Green Deployment</span> for zero-downtime infrastructure changes, and <span class="term-ref">Feature Flag</span>s for gradually rolling out new transformations.</p>
+
+<div class="term-def" data-term="blue-green-deployment">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Blue/Green Deployment</div>
+    <p class="term-def-desc">A release strategy where two identical environments exist side by side: "blue" is the current live version and "green" is the new version. You deploy changes to the green environment, test them thoroughly, then switch traffic from blue to green all at once. If something goes wrong, you switch back to blue instantly. It eliminates the risk of a partial or broken deployment because you never update the live system — you replace it wholesale with a known-good alternative.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="feature-flag">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Feature Flag</div>
+    <p class="term-def-desc">A toggle in code that turns a feature on or off without deploying new code. Instead of releasing a new data transformation to everyone at once, you wrap it in a feature flag: the flag is off in production, you deploy safely, then flip the flag on for a small percentage of data first, and gradually increase it. If something breaks, you flip the flag back off instantly — no rollback, no redeployment, no 3 AM panic.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># .github/workflows/lakehouse-cicd.yml
+
+name: Lakehouse CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  # Infrastructure changes: Terraform plan/apply
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.7.0"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/GitHubActionsTerraformRole
+          aws-region: us-east-1
+      - run: terraform init
+      - run: terraform validate
+      - run: terraform fmt -check -diff
+      - run: terraform plan -out=tfplan
+      - name: Apply on merge
+        if: github.ref == 'refs/heads/main'
+        run: terraform apply -auto-approve
+
+  # PySpark code: lint and test
+  pyspark:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spark-jobs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff pytest pyspark delta-spark great-expectations
+      - run: ruff check .
+      - run: pytest tests/ -v
+
+  # Airflow DAGs: syntax check
+  dags:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dags
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install apache-airflow providers-amazon
+      - run: python -c "from airflow import DAG; import sys; sys.path.insert(0, '.'); exec(open('cloudmetrics_lakehouse_pipeline.py').read())"
+</code></pre>
+
+<div class="key-concept">
+<h4>Project 2 Cost Estimate (Monthly, Production)</h4>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Resource</th><th>Configuration</th><th>Estimated Monthly Cost</th></tr>
+</thead>
+<tbody>
+<tr><td>EMR Cluster</td><td>1 master + 4 core (m5.2xlarge, spot)</td><td>$1,200</td></tr>
+<tr><td>S3 Storage</td><td>5 TB across all zones</td><td>$115</td></tr>
+<tr><td>MWAA</td><td>Small environment</td><td>$378</td></tr>
+<tr><td>Kinesis Firehose</td><td>50 GB/hour ingestion</td><td>$36</td></tr>
+<tr><td>DMS</td><td>1 replication instance (dms.r5.large)</td><td>$145</td></tr>
+<tr><td>Athena / Dremio</td><td>Ad-hoc queries</td><td>$50 - $500</td></tr>
+<tr><td>Glue Crawler</td><td>Daily runs</td><td>$15</td></tr>
+<tr><td>CloudWatch</td><td>Logs, metrics, alarms</td><td>$25</td></tr>
+<tr><td>Data Transfer</td><td>Inter-AZ, S3 requests</td><td>$50</td></tr>
+<tr><td><strong>Total</strong></td><td></td><td><strong>$2,014 - $2,464/month</strong></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> Senior DE in Practice</div>
+<p>What you learned in this project is what senior data engineers do every day: design architectures (medallion), write Terraform for reproducible infrastructure, build ingestion layers (Kinesis, DMS, batch), implement Delta Lake MERGE for upserts, create aggregated Gold tables, connect Dremio for sub-second analytics, orchestrate with Airflow, enforce data quality with Great Expectations, secure with Lake Formation, monitor with CloudWatch, and automate everything with CI/CD. The cost estimate above is realistic for a small production lakehouse. The most important optimization is using Spot instances for EMR core nodes, which typically saves 60-70% on compute costs. The second most important is S3 lifecycle policies that move infrequently accessed data to cheaper storage classes automatically.</p>
+</div>
+
+</section>
+
+<section class="difficulty-advanced">
+<h2>Advanced: Decision Frameworks Masterclass</h2>
+
+<p>This section gives you the decision-making frameworks that separate senior data engineers from junior ones. A senior engineer does not just know how to build things -- they know <em>when</em> to build them <em>which way</em> and <em>why</em>. Each framework below addresses a question you will face repeatedly in production.</p>
+
+<div class="decision-framework">
+<h3>Framework 1: Where Should I Process My Data?</h3>
+<p>Use <strong>EMR</strong> when:</p>
+<ul>
+<li>You have large-scale batch transformations (100 GB to PB). EMR with PySpark is the standard for this workload.</li>
+<li>You need a persistent cluster running 24/7 for multiple teams to submit jobs.</li>
+<li>You need fine-grained control over Spark configuration, instance types, and cluster topology.</li>
+<li>Your processing requires custom JARs, Python libraries, or complex dependency management.</li>
+</ul>
+<p>Use <strong>AWS Glue</strong> when:</p>
+<ul>
+<li>You have smaller jobs (under 100 GB) that run on a schedule. Glue serverless Spark manages the cluster for you.</li>
+<li>You want zero cluster management. Glue provisions, runs, and tears down automatically.</li>
+<li>You are running Glue crawlers and ETL jobs as part of an orchestrated pipeline.</li>
+<li>Your team does not have Spark expertise and you want the simplest path to data transformation.</li>
+</ul>
+<p>Use <strong>Lambda</strong> when:</p>
+<ul>
+<li>You have event-driven, lightweight transformations (under 15 minutes, under 10 GB memory).</li>
+<li>You are transforming data as it arrives: S3 event triggers, Kinesis stream processing, API gateway requests.</li>
+<li>You need sub-second startup time and pay-per-invocation pricing.</li>
+</ul>
+<p>Use <strong>Fargate</strong> when:</p>
+<ul>
+<li>You need long-running containerized workloads that do not fit the Lambda constraints (15 min timeout, 10 GB memory).</li>
+<li>You are running custom data processing code that is not Spark-based (Python scripts, dbt, custom binaries).</li>
+<li>You need Docker container flexibility with serverless management.</li>
+</ul>
+<p><strong>Decision tree:</strong> Is it large-scale batch? Use EMR. Is it small-scale batch with no cluster management? Use Glue. Is it event-driven and lightweight? Use Lambda. Is it a long-running container? Use Fargate.</p>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 2: How Should I Store My Data?</h3>
+<p>Use <strong>S3 with Parquet</strong> when:</p>
+<ul>
+<li>You are building a data lake. Parquet on S3 is the standard for analytical workloads.</li>
+<li>You need maximum storage efficiency. Columnar compression reduces storage by 60-80% compared to CSV.</li>
+<li>You query with Athena, Dremio, or Spark. All three read Parquet efficiently.</li>
+</ul>
+<p>Use <strong>S3 with Delta Lake / Iceberg</strong> when:</p>
+<ul>
+<li>You need ACID transactions (atomic updates, rollbacks, schema evolution).</li>
+<li>You have upserts (updates and inserts) that require MERGE operations.</li>
+<li>You need time-travel: the ability to query data as of a previous point in time.</li>
+<li>You are building a lakehouse that replaces a traditional data warehouse.</li>
+</ul>
+<p>Use <strong>Redshift</strong> when:</p>
+<ul>
+<li>You need sub-second queries on structured data with complex joins across large tables.</li>
+<li>You have a high-concurrency BI workload (hundreds of analysts running queries simultaneously).</li>
+<li>You want a managed data warehouse with built-in query optimization.</li>
+</ul>
+<p>Use <strong>RDS (PostgreSQL/MySQL)</strong> when:</p>
+<ul>
+<li>You need OLTP workloads with transactional guarantees (row-level locking, ACID compliance).</li>
+<li>You are building an application database, not an analytical database.</li>
+<li>You need complex relational constraints (foreign keys, unique indexes, check constraints).</li>
+</ul>
+<p>Use <strong>DynamoDB</strong> when:</p>
+<ul>
+<li>You need single-digit millisecond reads and writes at any scale.</li>
+<li>You have key-value access patterns (look up by primary key, not analytical queries).</li>
+<li>You are building session state, user profiles, or IoT device registries.</li>
+</ul>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 3: How Should I Orchestrate My Pipeline?</h3>
+<p>Use <strong>MWAA (Managed Airflow)</strong> when:</p>
+<ul>
+<li>You have complex DAGs with branching, sensors, and cross-task dependencies. Airflow is the most expressive orchestrator.</li>
+<li>Your team already knows Airflow. MWAA gives you managed Airflow without operational burden.</li>
+<li>You need a rich ecosystem of operators (200+ for AWS services, databases, cloud platforms).</li>
+</ul>
+<p>Use <strong>Step Functions</strong> when:</p>
+<ul>
+<li>You have well-defined state machine workflows (sequential steps, parallel branches, error handling, retries).</li>
+<li>You want native AWS integration without managing Airflow infrastructure.</li>
+<li>You are orchestrating Lambda functions, ECS tasks, or other AWS services in a workflow.</li>
+</ul>
+<p>Use <strong>Glue Workflows</strong> when:</p>
+<ul>
+<li>Your pipeline consists entirely of Glue jobs and crawlers. Glue Workflows are the simplest orchestrator for this case.</li>
+<li>You want the lowest operational overhead. No Airflow instances, no Step Functions to configure.</li>
+</ul>
+<p>Use <strong>cron + scripts</strong> when:</p>
+<ul>
+<li>You have a single job that runs on a schedule with no dependencies. A cron job with a bash script is the simplest solution.</li>
+<li>You are prototyping and do not need production-grade orchestration yet.</li>
+</ul>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 4: How Do I Handle Schema Evolution?</h3>
+<p>Use <strong>Delta Lake schema enforcement</strong> when:</p>
+<ul>
+<li>You are already using Delta Lake. Delta prevents accidental schema changes by default and allows explicit schema evolution with <code>mergeSchema</code> or <code>overwriteSchema</code> options.</li>
+<li>You need both enforcement (reject bad changes) and evolution (accept intentional changes) in the same system.</li>
+</ul>
+<p>Use <strong><span class="term-ref">Schema Registry</span></strong> when:</p>
+
+<div class="term-def" data-term="schema-registry">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Schema Registry</div>
+    <p class="term-def-desc">A centralized service that stores and enforces data schemas so that every system writing or reading data agrees on its structure. When a producer sends data, the schema registry checks it against the registered format; when a consumer reads data, it retrieves the schema from the registry. This prevents a scenario where one team renames a column and silently breaks another team's pipeline.</p>
+  </div>
+</div>
+<ul>
+<li>You are streaming data through Kinesis or MSK. The schema registry enforces compatibility at the producer level.</li>
+<li>You need Avro or JSON Schema validation before data enters your pipeline.</li>
+<li>You want schema evolution policies (BACKWARD, FORWARD, FULL compatibility).</li>
+</ul>
+<p>Use <strong>Avro with a schema registry</strong> when:</p>
+<ul>
+<li>You need the most compact serialization for high-throughput streaming.</li>
+<li>Your producers and consumers are in different teams and need a contract enforced by a central registry.</li>
+</ul>
+<p><strong>Practical approach:</strong> For a lakehouse, use Delta Lake schema management for batch layers and Glue Schema Registry for streaming layers. The two systems can coexist: data arrives as Avro through the streaming layer, gets converted to Delta in the Bronze-to-Silver transformation, and then Delta handles all schema evolution in the Silver and Gold layers.</p>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 5: How Do I Handle Data Quality?</h3>
+<p>Use <strong>Great Expectations</strong> when:</p>
+<ul>
+<li>You need rich, configurable expectations (400+ built-in) with detailed validation reports.</li>
+<li>You want data quality integrated into your Airflow DAGs as explicit steps.</li>
+<li>You need data documentation and profiling as a byproduct of validation.</li>
+</ul>
+<p>Use <strong>dbt tests</strong> when:</p>
+<ul>
+<li>You are already using dbt for transformations. dbt tests are the natural place to add quality checks.</li>
+<li>Your quality checks are SQL-based (unique, not null, referential integrity, accepted values).</li>
+<li>You want quality checks version-controlled alongside your transformation code.</li>
+</ul>
+<p>Use <strong>AWS Deequ</strong> when:</p>
+<ul>
+<li>You need quality checks that scale to petabytes. Deequ runs on Spark and handles datasets too large for Great Expectations.</li>
+<li>You want metrics computed incrementally rather than re-scanning the entire dataset.</li>
+<li>You are building automated data quality monitoring that runs on a schedule without manual configuration.</li>
+</ul>
+<p>Use <strong>custom checks</strong> when:</p>
+<ul>
+<li>Your quality rules are business-specific and cannot be expressed with standard expectations. Write custom Python or SQL checks.</li>
+<li>You need cross-dataset validation (e.g., "total revenue in Gold must match sum of order amounts in Silver").</li>
+</ul>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 6: How Do I Handle Late-Arriving Data?</h3>
+<p>Use <strong><span class="term-ref">Watermark</span> (streaming)</strong> when:</p>
+
+<div class="term-def" data-term="watermark-streaming">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Watermark (streaming)</div>
+    <p class="term-def-desc">A time threshold that tells a streaming system how long to wait for late-arriving data before considering a time window complete. If you set a 10-minute watermark on event timestamps, Spark will accept data up to 10 minutes late into each window, then close that window permanently. Any data arriving after the watermark is dropped. It is the trade-off between completeness and latency in real-time processing.</p>
+  </div>
+</div>
+<ul>
+<li>You are processing streaming data with Structured Streaming. Watermarks tell Spark how long to wait for late data before closing a window.</li>
+<li>You can tolerate some data loss (data that arrives after the watermark threshold is dropped).</li>
+</ul>
+<p>Use <strong>replay / reprocessing</strong> when:</p>
+<ul>
+<li>Late data arrives hours or days later and must be included. Design your pipeline to be <span class="term-ref">Idempotent</span> so reprocessing a time window produces the same result.</li>
+<li>Use Delta Lake time-travel to identify affected partitions, reprocess them, and write the corrected data back.</li>
+</ul>
+
+<div class="term-def" data-term="idempotent">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Idempotent</div>
+    <p class="term-def-desc">A pipeline is idempotent when running it once produces the exact same result as running it ten times. If your job writes output to "2024-01-15" and you re-run that job, an idempotent pipeline overwrites the same output rather than appending duplicates. Idempotency is what makes safe retry, backfill, and reprocessing possible — you never have to wonder "what happens if this runs twice?"</p>
+  </div>
+</div>
+<p>Use <strong>event-time processing</strong> when:</p>
+<ul>
+<li>You need to process data based on when the event occurred, not when it was received. In PySpark: <code>.withWatermark("event_timestamp", "10 minutes").groupBy(window("event_timestamp", "1 hour"))</code></li>
+<li>This ensures late-arriving events are attributed to the correct time window even if they arrive out of order.</li>
+</ul>
+<p><strong>Practical approach:</strong> For batch lakehouse pipelines, design for replay. For streaming pipelines, use watermarks with a generous threshold. For the most critical data, implement both: stream with watermarks for near-real-time results, then periodically reprocess from Bronze to Silver to catch any data that arrived after the watermark.</p>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 7: How Do I Optimize Costs with <span class="term-ref">Cost Modeling</span>?</h3>
+
+<div class="term-def" data-term="cost-modeling">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Cost Modeling</div>
+    <p class="term-def-desc">The practice of estimating cloud infrastructure costs before building anything, then continuously tracking actual spend against those estimates. Cost modeling answers questions like "if we process 5 TB daily on EMR with Spot instances, how much will that cost per month?" It prevents the common trap of building a system first and discovering the bill later.</p>
+  </div>
+</div>
+
+<p><strong>Compute cost optimization:</strong></p>
+<ul>
+<li>Use Spot instances for EMR core and task nodes. Savings: 60-70% vs on-demand. Use on-demand for the master node.</li>
+<li>Use Reserved Instances or Savings Plans for long-running EMR clusters, RDS instances, and ElastiCache clusters. Savings: 30-60% vs on-demand for 1-3 year commitments.</li>
+<li>Use auto-termination for transient EMR clusters. Set <code>--auto-terminate</code> so the cluster shuts down after the last step completes.</li>
+<li>Right-size instances. If your EMR cluster runs at 30% CPU utilization, you are over-provisioned. Monitor and reduce.</li>
+</ul>
+<p><strong>Storage cost optimization:</strong></p>
+<ul>
+<li>Use S3 lifecycle policies to transition infrequently accessed data to Standard-IA (saves 40%) or Glacier (saves 80%).</li>
+<li>Use Parquet or Delta Lake instead of CSV/JSON. Columnar compression reduces storage by 60-80% and reduces Athena costs proportionally.</li>
+<li>Use S3 Intelligent-Tiering for data with unpredictable access patterns. It automatically moves objects between access tiers.</li>
+<li>Enable S3 Bucket Keys for KMS-encrypted buckets. This reduces KMS API costs by 99%.</li>
+</ul>
+<p><strong>Data transfer cost optimization:</strong></p>
+<ul>
+<li>Keep compute and storage in the same region. Cross-region S3 access incurs data transfer charges.</li>
+<li>Use VPC endpoints for S3 so traffic stays within the AWS network instead of going through NAT gateways (which charge $0.045/GB).</li>
+<li>Compress data before writing to S3. Smaller files mean less data transfer.</li>
+</ul>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 8: How Do I Design for Scale?</h3>
+<p><strong>Partitioning:</strong> Partition tables by a cardinality-appropriate column (typically date). Each partition becomes a directory in S3. Avoid over-partitioning (too many small files) or under-partitioning (too few, very large files). Target 128 MB - 1 GB per file. Use <code>df.repartition(n)</code> or <code>coalesce(n)</code> to control output file count.</p>
+<p><strong>Bucketing:</strong> Use bucketing when you frequently join tables on the same key. Bucketing pre-organizes data into a fixed number of files based on a hash of the bucket column, enabling join optimization without shuffles. Use with high-cardinality columns where partitioning would create too many partitions.</p>
+<p><strong>Z-ordering (Delta Lake):</strong> Use <code>OPTIMIZE table ZORDER BY (column)</code> to colocate related data in the same files based on the sort column. This dramatically accelerates point queries and range scans on the Z-ordered column. Use for columns that are frequently filtered in WHERE clauses.</p>
+<p><strong><span class="term-ref">Compaction</span>:</strong> Run <code>OPTIMIZE</code> regularly on Delta tables to merge small files into larger ones. Small files degrade query performance because each file requires metadata overhead and a separate read operation. Target: run compaction after each batch write or on a nightly schedule.</p>
+
+<div class="term-def" data-term="compaction">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Compaction</div>
+    <p class="term-def-desc">The process of merging many small files into fewer large files to improve query speed and reduce metadata overhead. Every file in a data lake carries a cost — listing it, reading its metadata, opening it — and thousands of tiny files can make a query that should take seconds take minutes instead. Compaction (running OPTIMIZE on a Delta table or rewriting partitions in Parquet) is like packing dozens of small boxes into a few large crates: same contents, far less overhead.</p>
+  </div>
+</div>
+<p><strong>Caching:</strong> Use Dremio data reflections or Spark caching for frequently queried datasets. Caching trades storage for speed. Use it for Gold tables that power dashboards with low-latency requirements.</p>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 9: How Do I Migrate from On-Prem to Cloud?</h3>
+<p><strong>Phase 1: Assessment (2-4 weeks)</strong></p>
+<ul>
+<li>Inventory all data sources, pipelines, and downstream consumers.</li>
+<li>Map dependencies: which pipelines feed which reports? Which databases depend on which ETL jobs?</li>
+<li>Estimate data volumes, processing requirements, and query patterns.</li>
+<li>Identify quick wins: pipelines that are easy to migrate first.</li>
+</ul>
+<p><strong>Phase 2: Foundation (4-8 weeks)</strong></p>
+<ul>
+<li>Set up AWS accounts (dev, staging, prod), VPC, IAM roles, and Terraform infrastructure.</li>
+<li>Deploy the core data lake (S3 buckets, Glue catalog, IAM policies).</li>
+<li>Set up CI/CD pipelines for infrastructure and application code.</li>
+<li>Establish monitoring, alerting, and on-call rotation.</li>
+</ul>
+<p><strong>Phase 3: Parallel Run (8-12 weeks)</strong></p>
+<ul>
+<li>Migrate the first pipeline to AWS. Run it in parallel with the on-prem version.</li>
+<li>Compare outputs daily. Investigate any discrepancies.</li>
+<li>Once validated, switch downstream consumers to the cloud output.</li>
+<li>Repeat for each pipeline, prioritizing by risk and complexity.</li>
+</ul>
+<p><strong>Phase 4: Cutover (2-4 weeks)</strong></p>
+<ul>
+<li>After all pipelines are validated in the cloud, decommission on-prem versions.</li>
+<li>Run final validation: confirm all downstream consumers receive correct data.</li>
+<li>Archive on-prem infrastructure (do not delete immediately; keep for rollback).</li>
+</ul>
+<p><strong>Phase 5: Optimization (ongoing)</strong></p>
+<ul>
+<li>Optimize costs with Spot instances, lifecycle policies, and right-sizing.</li>
+<li>Improve performance with partitioning, Z-ordering, and caching.</li>
+<li>Add data quality checks, schema evolution, and monitoring that did not exist on-prem.</li>
+</ul>
+</div>
+
+<div class="decision-framework">
+<h3>Framework 10: How Do I Build a Data Platform Team?</h3>
+<p><strong>Core roles:</strong></p>
+<ul>
+<li><strong>Senior Data Engineer (2-3):</strong> Design, build, and maintain data pipelines and infrastructure. Own on-call rotation for pipeline incidents. Write Terraform, PySpark, and Airflow DAGs.</li>
+<li><strong>Data Engineer (2-4):</strong> Implement pipelines under senior guidance. Handle data quality issues, schema changes, and pipeline failures. Build operational runbooks.</li>
+<li><strong>Analytics Engineer (1-2):</strong> Build Gold-layer models, dbt transformations, and self-serve analytics. Bridge between data engineering and business users.</li>
+</ul>
+<p><strong><span class="term-ref">On-Call Rotation</span>:</strong></p>
+
+<div class="term-def" data-term="on-call-rotation">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">On-Call Rotation</div>
+    <p class="term-def-desc">A schedule where team members take turns being the first responder for production incidents outside of normal working hours. When a pipeline fails at 3 AM, the on-call engineer gets paged and is responsible for investigating, mitigating, and resolving the issue. Rotation ensures no single person bears the burden permanently and that knowledge of incident response is spread across the team.</p>
+  </div>
+</div>
+<ul>
+<li>Weekly rotation among senior and mid-level engineers.</li>
+<li>On-call engineer is first responder for pipeline failures, EMR cluster issues, and data quality alerts.</li>
+<li>Escalation path: on-call engineer -> senior engineer -> engineering manager.</li>
+<li>Post-incident: blameless retrospectives, runbook updates, and pipeline improvements.</li>
+</ul>
+<p><strong><span class="term-ref">Runbook</span>s:</strong> Document the response procedure for every common failure mode:</p>
+
+<div class="term-def" data-term="runbook">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Runbook</div>
+    <p class="term-def-desc">A step-by-step instruction manual for handling a specific operational problem. A good runbook tells the on-call engineer exactly what to check, what commands to run, and who to escalate to — no guessing required. For example, an EMR step failure runbook would list: check the step log, identify the error class, retry or re-submit, and escalate to the pipeline owner if retries fail. Runbooks turn scary 3 AM pages into follow-the-steps procedures.</p>
+  </div>
+</div>
+
+<p>EMR step failures, S3 access denied errors, Airflow task timeouts, data quality check failures, schema evolution conflicts. A good runbook tells the on-call engineer exactly what to check, what commands to run, and who to escalate to. Update runbooks after every incident.</p>
+</div>
+
+<h3>Production Checklist</h3>
+
+<p>Before any data pipeline goes to production, verify every item on this checklist. This is the standard that separates a professional <span class="term-ref">Production Readiness</span> review from a prototype.</p>
+
+<div class="term-def" data-term="production-readiness">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Production Readiness</div>
+    <p class="term-def-desc">The state of a system being fully prepared to run reliably in a live environment where real users and real money depend on it. A production-ready pipeline has monitoring, alerting, error handling, security controls, runbooks, on-call rotation, and cost tracking — not just code that works on a good day. It is the difference between a demo and a system you trust with your business.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="dead-letter-queue">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Dead Letter Queue (DLQ)</div>
+    <p class="term-def-desc">A holding area for messages or records that failed processing and cannot be retried automatically. When a pipeline encounters a record it cannot handle — bad format, missing required field, downstream service down — it sends that record to the DLQ instead of silently dropping it or crashing. Engineers review the DLQ on a schedule, fix the underlying issue, and reprocess the records. A DLQ ensures no data is ever lost without someone knowing about it.</p>
+  </div>
+</div>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>#</th><th>Category</th><th>Check Item</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>Infrastructure</td><td>All resources defined in Terraform/CloudFormation, no manual console resources</td></tr>
+<tr><td>2</td><td>Infrastructure</td><td>State file stored remotely with locking enabled</td></tr>
+<tr><td>3</td><td>Infrastructure</td><td>CI/CD pipeline runs terraform plan on PR, terraform apply on merge</td></tr>
+<tr><td>4</td><td>Infrastructure</td><td>Drift detection runs on a schedule (at least daily)</td></tr>
+<tr><td>5</td><td>Security</td><td>S3 buckets block all public access</td></tr>
+<tr><td>6</td><td>Security</td><td>Server-side encryption enabled on all S3 buckets</td></tr>
+<tr><td>7</td><td>Security</td><td>IAM roles follow least privilege (no wildcards in production policies)</td></tr>
+<tr><td>8</td><td>Security</td><td>Lake Formation controls access to sensitive tables/columns</td></tr>
+<tr><td>9</td><td>Security</td><td>Secrets stored in Secrets Manager, not in code or environment variables</td></tr>
+<tr><td>10</td><td>Security</td><td>VPC endpoints configured for S3 (avoid NAT gateway costs)</td></tr>
+<tr><td>11</td><td>Reliability</td><td>Pipeline retries configured (at least 2 retries with exponential backoff)</td></tr>
+<tr><td>12</td><td>Reliability</td><td>EMR cluster uses Spot instances for core nodes with fallback</td></tr>
+<tr><td>13</td><td>Reliability</td><td>Idempotent transformations (safe to re-run for any time window)</td></tr>
+<tr><td>14</td><td>Reliability</td><td><span class="term-ref">Dead Letter Queue</span> (DLQ) configured for failed messages</td></tr>
+<tr><td>15</td><td>Reliability</td><td>Backfill procedure documented and tested</td></tr>
+<tr><td>16</td><td>Data Quality</td><td>Schema validation runs before data enters Silver</td></tr>
+<tr><td>17</td><td>Data Quality</td><td>Great Expectations (or equivalent) checks run as pipeline steps</td></tr>
+<tr><td>18</td><td>Data Quality</td><td>Pipeline fails if data quality checks fail (does not proceed to Gold)</td></tr>
+<tr><td>19</td><td>Data Quality</td><td>Null counts, row counts, and key metrics monitored with CloudWatch</td></tr>
+<tr><td>20</td><td>Data Quality</td><td>Data lineage tracked (which Bronze source produced which Gold table)</td></tr>
+<tr><td>21</td><td>Monitoring</td><td>CloudWatch alarms for EMR step failures, Lambda errors, pipeline timeouts</td></tr>
+<tr><td>22</td><td>Monitoring</td><td>SNS alerts configured for all critical alarms</td></tr>
+<tr><td>23</td><td>Monitoring</td><td>CloudWatch dashboard showing pipeline health, data volumes, and costs</td></tr>
+<tr><td>24</td><td>Monitoring</td><td>EMR cluster auto-termination configured to avoid idle running costs</td></tr>
+<tr><td>25</td><td>Monitoring</td><td>AWS Budget alert set for the project</td></tr>
+<tr><td>26</td><td>Operations</td><td>Runbooks documented for all common failure modes</td></tr>
+<tr><td>27</td><td>Operations</td><td>On-call rotation established with escalation path</td></tr>
+<tr><td>28</td><td>Operations</td><td>Post-incident review process defined</td></tr>
+<tr><td>29</td><td>Operations</td><td>Backfill/replay procedure tested end-to-end</td></tr>
+<tr><td>30</td><td>Operations</td><td>Data retention and deletion policies documented and enforced</td></tr>
+<tr><td>31</td><td>Performance</td><td>Delta tables optimized (compaction) on a schedule</td></tr>
+<tr><td>32</td><td>Performance</td><td>Z-ordering applied to frequently filtered columns</td></tr>
+<tr><td>33</td><td>Performance</td><td>File sizes in S3 are between 128 MB and 1 GB (no tiny files)</td></tr>
+<tr><td>34</td><td>Performance</td><td>Athena/Dremio query performance benchmarked and within SLA</td></tr>
+<tr><td>35</td><td>Documentation</td><td>Architecture diagram current and accessible to the team</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Interview Preparation: Top 20 Senior Data Engineer Questions</h3>
+
+<p>These questions cover the entire course and reflect what interviewers actually ask at the senior level. The answers draw on everything you have learned across all ten chapters.</p>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>#</th><th>Question</th><th>Key Points for Your Answer</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>How would you design a data lake on AWS?</td><td>S3 zones (Bronze/Silver/Gold), Glue catalog, IAM least privilege, Delta Lake for ACID, Terraform for IaC, MWAA for orchestration. Mention cost optimization and security from the start.</td></tr>
+<tr><td>2</td><td>When would you use EMR vs Glue vs Lambda?</td><td>EMR for large-scale batch (100 GB+). Glue for small-scale managed ETL. Lambda for event-driven lightweight transforms. Provide concrete thresholds and trade-offs.</td></tr>
+<tr><td>3</td><td>How do you handle schema evolution in a data lake?</td><td>Delta Lake schema enforcement/evolution. Glue Schema Registry for streaming. Backward compatibility testing. Explicit schema evolution approval process.</td></tr>
+<tr><td>4</td><td>What is the medallion architecture and when would you use it?</td><td>Bronze (raw) -> Silver (cleaned) -> Gold (aggregated). Use for lakehouse implementations. Explain each zone's purpose and transformation pattern.</td></tr>
+<tr><td>5</td><td>How do you ensure data quality in your pipelines?</td><td>Great Expectations at pipeline boundaries. Row count validation. Schema checks. Cross-dataset consistency checks. Fail pipeline on quality violations.</td></tr>
+<tr><td>6</td><td>How do you optimize PySpark performance on EMR?</td><td>Adaptive query execution, partition tuning, broadcast joins for small tables, Z-ordering, file compaction, caching, avoiding data skew with salting.</td></tr>
+<tr><td>7</td><td>How do you handle late-arriving data?</td><td>Watermarks for streaming. Replay/idempotent reprocessing for batch. Delta time-travel. Event-time vs processing-time processing.</td></tr>
+<tr><td>8</td><td>What is Infrastructure as Code and why does it matter?</td><td>Declarative infrastructure definitions in Terraform/CloudFormation. Reproducibility, version control, audit trail, disaster recovery. Never create resources manually.</td></tr>
+<tr><td>9</td><td>How do you secure a data lake on AWS?</td><td>S3 public access block, SSE-KMS encryption, IAM least privilege, Lake Formation for fine-grained access, VPC endpoints, CloudTrail for audit logging.</td></tr>
+<tr><td>10</td><td>Delta Lake vs Iceberg vs Hudi -- how do you choose?</td><td>Delta for PySpark/MERGE simplicity. Iceberg for multi-engine compatibility. Hudi for streaming CDC. Explain the trade-offs for each use case.</td></tr>
+<tr><td>11</td><td>How do you handle a pipeline failure at 3 AM?</td><td>Automated alerting (SNS/Slack). Runbook with step-by-step recovery. Idempotent reprocessing. On-call rotation with escalation path. Post-incident review.</td></tr>
+<tr><td>12</td><td>How do you estimate and control AWS costs for a data platform?</td><td>Spot instances for EMR, S3 lifecycle policies, Infracost in CI, AWS Budgets alerts, VPC endpoints to avoid NAT charges, right-sizing, Reserved Instances for steady-state workloads.</td></tr>
+<tr><td>13</td><td>How do you migrate an on-prem data warehouse to AWS?</td><td>Phased approach: assess, foundation, parallel run, cutover, optimize. Never big-bang. Run both systems in parallel until validated.</td></tr>
+<tr><td>14</td><td>How do you design for high availability in a data pipeline?</td><td>Multi-AZ EMR, S3 cross-region replication for DR, MWAA multi-AZ, idempotent reprocessing for recovery, automated failover testing.</td></tr>
+<tr><td>15</td><td>Explain the difference between a data lake, data warehouse, and lakehouse.</td><td>Data lake: S3 + open formats. Data warehouse: Redshift with structured schema. Lakehouse: S3 + Delta/Iceberg + ACID + Dremio/Athena. Lakehouse combines lake flexibility with warehouse performance.</td></tr>
+<tr><td>16</td><td>How do you implement CI/CD for data pipelines?</td><td>Terraform plan on PR, apply on merge. PySpark unit tests with pytest. Airflow DAG syntax validation. Great Expectations as quality gates. Infracost for cost review.</td></tr>
+<tr><td>17</td><td>How do you handle data lineage and governance?</td><td>Glue catalog for metadata. Lake Formation for access control. CloudTrail for audit logging. Tag resources with owner and data classification. Document lineage in architecture diagrams.</td></tr>
+<tr><td>18</td><td>How do you process streaming data on AWS?</td><td>Kinesis Data Streams/Firehose for ingestion. Structured Streaming on EMR or Kinesis Analytics for processing. S3 as sink. Watermarks for late data. Delta Lake for ACID on streaming writes.</td></tr>
+<tr><td>19</td><td>What is drift in IaC and how do you handle it?</td><td>Drift = discrepancy between declared and actual state. Detect with terraform plan or CloudFormation drift detection. Remediate by re-applying IaC or adopting the manual change into code. Run detection on a schedule.</td></tr>
+<tr><td>20</td><td>How would you build a data platform team?</td><td>Senior DEs for architecture, DEs for implementation, analytics engineers for Gold layer. On-call rotation, runbooks, post-incident reviews. Separate concerns: infrastructure, pipelines, analytics.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> Senior DE in Practice</div>
+<p>In an interview, the senior data engineer differentiator is not knowing the API signatures or the exact syntax. It is demonstrating that you think about trade-offs, that you consider failure modes before they happen, that you build systems that other people can operate, and that you make decisions based on concrete constraints (cost, latency, team skill, organizational policy) rather than technical fashion. When an interviewer asks "how would you design X?", they want to hear you walk through the decision framework: what are the requirements, what are the options, what are the trade-offs, and what would you choose given the specific constraints of the scenario. The frameworks in this chapter are your ammunition for those conversations.</p>
+</div>
+
+</section>
+
+<div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">What are the key architectural decisions when building a data lake (Project 1)?</p>
+<p class="qa-answer">Building a data lake requires deliberate decisions at each layer: (1) Storage format — choose Parquet with Snappy compression for analytical workloads (best columnar read performance, ~70% compression). Use JSON for semi-structured raw ingestion only if the schema is highly variable; convert to Parquet at the Bronze-to-Silver transition. (2) Partitioning strategy — partition by date (year/month/day) for time-series data, or by a low-cardinality business key (region, department). Avoid over-partitioning — files smaller than 128 MB per partition degrade Athena and Redshift Spectrum performance due to excessive file listing. (3) Data Catalog — use AWS Glue Data Catalog as the centralized metadata store. Register every table with appropriate classifiers (JSON, Parquet, CSV). Use Crawlers for initial discovery and manual DDL for production tables. (4) Landing zone design — use separate S3 prefixes for raw/, processed/, and curated/ with different lifecycle policies (raw: delete after 90 days; processed: transition to IA after 60 days; curated: keep in Standard). (5) Access control — use Lake Formation for fine-grained permissions on the curated layer; use S3 bucket policies for the raw layer. (6) Monitoring — enable S3 access logs, Glue job metrics, and CloudWatch alarms on landing zone file counts to detect ingestion failures early.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How does a lakehouse architecture (Project 2) differ from a traditional data lake?</p>
+<p class="qa-answer">A lakehouse combines the flexibility and cost of a data lake with the ACID transactions, data quality, and performance of a data warehouse. Key differences: (1) ACID transactions — lakehouse table formats (Delta Lake, Apache Iceberg, Apache Hudi) provide atomic commits, optimistic concurrency control, and rollback capabilities that plain S3 Parquet files lack. With Delta Lake, every write creates a new table version; you can time-travel to any version using VERSION AS OF. (2) Schema enforcement and evolution — Delta Lake rejects writes that do not match the schema (unless mergeSchema is enabled), while a data lake silently accepts malformed data. Schema evolution supports adding columns, widening types, and renaming fields without rewriting the entire table. (3) Upsert and merge — Delta Lake supports MERGE INTO for slowly changing dimensions (SCD Type 2), which is impossible with plain Parquet in S3 without rewriting partitions. (4) Dremio integration — Dremio provides a SQL query engine over the lakehouse with a reflection system (materialized views) that accelerates queries 10-100x by pre-aggregating data. (5) Storage layout — Iceberg uses hidden partitioning (no physical directory partitioning) so you can evolve partition strategies without rewriting data. Delta Lake uses physical partitioning similar to Hive but with transactional guarantees. (6) Cost — a lakehouse on S3 + Delta Lake + Dremio costs a fraction of Redshift for equivalent workloads, with storage at $0.023/GB versus Redshift RA3 managed storage at ~$0.024/GB plus compute costs.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What should be on my production readiness checklist before deploying a data pipeline?</p>
+<p class="qa-answer">Before promoting a data pipeline to production, verify these items: (1) Monitoring — CloudWatch alarms on job success/failure, execution duration (alert if 2x normal), and data freshness (is today's partition present by 8 AM?). (2) Alerting — SNS notifications for failures with actionable runbook links. PagerDuty integration for critical pipelines. (3) Logging — structured JSON logs to CloudWatch, job execution details to a metadata table, and error stack traces accessible without SSH. (4) Retry and timeout — retries configured for transient failures (3 retries, exponential backoff), timeout set to 2x the expected duration. (5) Idempotency — every task can be re-run safely without data duplication. Test by running the same day twice. (6) Data quality — automated checks at each medallion layer transition. Quarantine path for failed data. Reconciliation of input vs. output row counts. (7) Security — IAM roles scoped to least privilege, encryption at rest (SSE-KMS for sensitive data), encryption in transit (TLS everywhere), no hardcoded credentials. (8) Cost — estimated monthly cost documented and tracked, AWS Budget alert set at 120% of expected. (9) Documentation — runbook for each failure mode, architecture diagram, data dictionary for each table, on-call rotation. (10) DR and backup — S3 cross-Region replication for critical data, database snapshots with 7-day retention, and a tested recovery procedure.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do decision frameworks help in data engineering, and what are the key ones?</p>
+<p class="qa-answer">Decision frameworks provide structured approaches to making technology choices under uncertainty, preventing analysis paralysis and "it depends" dead-ends. Key frameworks: (1) Build vs. Buy — evaluate on three axes: strategic value (is this a differentiator?), operational complexity (can your team operate it?), and total cost of ownership (3-year TCO including engineering time). If low strategic value, high complexity, and reasonable SaaS cost — buy. (2) Serverless vs. Provisioned — map on throughput stability (steady = provisioned, bursty = serverless), latency requirements (sub-second = provisioned), and team size (small = serverless). (3) Stream vs. Batch — decide based on business latency requirement: if decisions use data within minutes, stream; if daily aggregates suffice, batch. Most pipelines start as batch and add streaming only when the business justifies it. (4) Data store selection — structured, high-concurrency queries: Redshift/DynamoDB. Semi-structured, ad-hoc analytics: Athena on S3. Graph relationships: Neptune. Search: OpenSearch. (5) Migration strategy — rehost (lift-and-shift), re-platform (change runtime, e.g., on-prem Hadoop to EMR), or refactor (redesign, e.g., Hadoop to Glue/Athena). Each framework forces you to state your constraints explicitly, enumerate options, compare trade-offs, and justify the choice — exactly what interviewers want to see.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How should I prepare for data engineering interviews using these projects?</p>
+<p class="qa-answer">Treat each project as a case study you can walk through in an interview: (1) Know the "why" behind every decision — interviewers care less about what you built and more about why you chose that approach. Practice explaining: "I chose Glue over EMR because our ETL jobs ran less than 2 hours daily, making a persistent cluster cost-inefficient." (2) Prepare failure stories — every project has something that went wrong. Be ready to explain: "Our initial partition strategy was by customer_id, but with 50,000 customers, we got millions of small files. We switched to date-based partitioning with customer_id as a Z-order column in Delta Lake." (3) Quantify impact — "Reduced Athena query costs by 80% by converting CSV to partitioned Parquet" is stronger than "Optimized data formats." (4) Practice the system design loop: clarify requirements, propose architecture, identify bottlenecks, address failures, discuss trade-offs, estimate cost. (5) Know your cost estimates — be able to ballpark: Athena at $5/TB scanned, Glue at $0.44/DPU-hour, Redshift Serverless at $0.375/RPU-hour, S3 at $0.023/GB. (6) Prepare questions about scale: "What happens when data volume 10x?" "What if we need sub-second latency?" "How would this work across Regions?" (7) Use the STAR method for behavioral questions: Situation, Task, Action, Result — with specific technical details in the Action portion.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do I estimate costs for a data platform before building it?</p>
+<p class="qa-answer">Cost estimation follows a bottom-up approach: (1) Storage — S3 Standard at $0.023/GB/month. Estimate: 5 TB raw data growing 100 GB/month. Year 1: ~6 TB = $138/month. With S3 Intelligent-Tiering, expect 20-30% savings after 90 days. (2) Compute — Glue ETL: 10 jobs/day x 20 DPU-hours x $0.44/DPU-hour = $88/day = $2,640/month. EMR (if needed): 5 m5.xlarge core nodes + 1 master = ~$0.24/hour x 8 hours/day = $3.36/day = ~$100/month with On-Demand; $40/month with Spot. (3) Query — Athena: 50 queries/day x 10 GB scanned avg x $5/TB = $2.50/day = $75/month. With Parquet compression (10:1), this drops to $7.50/month. (4) Networking — NAT Gateway: 1 AZ x $32.85/month + $0.045/GB. If 500 GB/month crosses NAT = $32.85 + $22.50 = $55/month. VPC Interface Endpoints: 6 endpoints x 1 AZ x $7.30 = $43.80/month. (5) Orchestration — MWAA mw1.medium: ~$252/month. (6) Security — KMS keys: 3 keys x $1.50 = $4.50/month + request costs. CloudTrail: 1 trail = free (first copy); additional trails = $2/100,000 events. (7) Total Year 1 estimate for a small data platform: $3,000-4,000/month. Use the AWS Pricing Calculator for precise estimates. Add 20% contingency for unexpected costs. Track actual vs. estimated monthly and adjust.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What migration strategies should I consider when moving from on-premises to AWS?</p>
+<p class="qa-answer">Choose your migration strategy based on risk tolerance, timeline, and budget: (1) Rehost (lift-and-shift) — move Hadoop jobs to EMR with minimal changes. Fastest path (weeks), but you carry technical debt. Use when: tight deadline, need to vacate a data center, or the on-prem system is already well-architected. Steps: replicate on-prem HDFS data to S3 using AWS DataSync or DistCp; create an EMR cluster with matching Hadoop/Spark versions; update S3 paths in existing code; test and cutover. (2) Re-platform — change the runtime but keep the logic. Move Hadoop jobs to Glue PySpark or EMR Serverless. Moderate effort (1-3 months), reduces operational burden. Steps: refactor Hadoop MapReduce to Spark; convert HiveQL to Glue ETL or Athena; replace Oozie with Airflow/MWAA; add Glue Crawlers for catalog. (3) Refactor — redesign the architecture for cloud-native services. Longest timeline (3-6 months), highest benefit. Replace Hadoop with S3 + Glue + Athena; replace data warehouse with Redshift Serverless; add Lake Formation for governance. (4) Phased approach — start with rehost for quick migration, then iteratively re-platform or refactor individual workloads. This is the most common approach: migrate in a weekend, then optimize over the next quarter. For any strategy, set up AWS Direct Connect or VPN for initial data transfer, use AWS Snowball for datasets over 10 TB, and run parallel systems during the validation period.</p>
+</div>
+</div>
+
+<section class="resources">
+<h2>Top 10 Resources</h2>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>#</th><th>Resource</th><th>URL</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>AWS Well-Architected Framework</td><td><a href="https://aws.amazon.com/architecture/well-architected/" target="_blank" rel="noopener">aws.amazon.com/architecture/well-architected</a></td></tr>
+<tr><td>2</td><td>AWS Data Analytics Reference Architectures</td><td><a href="https://aws.amazon.com/analytics/reference-architectures/" target="_blank" rel="noopener">aws.amazon.com/analytics/reference-architectures</a></td></tr>
+<tr><td>3</td><td>Dremio on AWS Quick Start</td><td><a href="https://docs.dremio.com/deployment/aws/" target="_blank" rel="noopener">docs.dremio.com/deployment/aws</a></td></tr>
+<tr><td>4</td><td>Delta Lake Documentation</td><td><a href="https://docs.delta.io/latest/quick-start.html" target="_blank" rel="noopener">docs.delta.io/latest/quick-start</a></td></tr>
+<tr><td>5</td><td>AWS Big Data Blog</td><td><a href="https://aws.amazon.com/blogs/big-data/" target="_blank" rel="noopener">aws.amazon.com/blogs/big-data</a></td></tr>
+<tr><td>6</td><td>Start Data Engineering</td><td><a href="https://www.startdataengineering.com/" target="_blank" rel="noopener">startdataengineering.com</a></td></tr>
+<tr><td>7</td><td>Data Engineering Weekly</td><td><a href="https://www.dataengineeringweekly.com/" target="_blank" rel="noopener">dataengineeringweekly.com</a></td></tr>
+<tr><td>8</td><td>AWS Data Pipeline Patterns</td><td><a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/patterns/data-pipeline-patterns.html" target="_blank" rel="noopener">docs.aws.amazon.com/.../data-pipeline-patterns</a></td></tr>
+<tr><td>9</td><td>Senior Data Engineer Interview Guide</td><td><a href="https://www.interviewquery.com/blog/data-engineer-interview-questions/" target="_blank" rel="noopener">interviewquery.com/.../data-engineer-interview-questions</a></td></tr>
+<tr><td>10</td><td>AWS Certified Data Engineer Associate</td><td><a href="https://aws.amazon.com/certification/certified-data-engineer-associate/" target="_blank" rel="noopener">aws.amazon.com/certification/certified-data-engineer-associate</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<nav class="chapter-nav">
+<a href="ch09-infrastructure-as-code.html" class="chapter-nav-prev">
+  <span class="chapter-nav-label">Previous</span>
+  <span class="chapter-nav-title">Infrastructure as Code</span>
+</a>
+</nav>
+
+</div>
+</main>
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="ch09-infrastructure-as-code.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="#" class="mobile-nav-btn disabled">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+<script src="../js/navigation.js"></script>
+</body>
+</html>

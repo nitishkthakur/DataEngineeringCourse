@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compute Services — EC2, EMR &amp; Auto-Scaling — Cloud Data Engineering with AWS</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+  <button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+  <div class="sidebar-overlay"></div>
+
+  <nav class="sidebar">
+    <div class="sidebar-header"><a href="../index.html" class="sidebar-logo"><div class="sidebar-logo-icon">DE</div><div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div></a></div>
+    <div class="sidebar-nav">
+      <div class="sidebar-section-label">Course</div>
+      <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+      <div class="sidebar-section-label">Chapters</div>
+      <a href="ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+      <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 &amp; Data Formats</a>
+      <a href="ch03-compute-services.html" class="sidebar-link active"><span class="sidebar-link-number">3</span>Compute — EC2, EMR &amp; Scaling</a>
+      <a href="ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+      <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse &amp; Dremio</a>
+      <a href="ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking, VPC &amp; Security</a>
+      <a href="ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+      <a href="ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless &amp; Managed Services</a>
+      <a href="ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+      <a href="ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects &amp; Decision Frameworks</a>
+    </div>
+    <div class="sidebar-progress"><div class="sidebar-progress-label">Course progress</div><div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 30%"></div></div></div>
+  </nav>
+
+  <main class="main-content">
+    <div class="content-wrapper">
+
+      <div class="chapter-number">Chapter 3</div>
+      <h1>Compute Services — EC2, EMR &amp; Auto-Scaling</h1>
+
+      <p>In Chapter 2, you learned how to store data in AWS using S3. But stored data is useless without the processing power to transform, analyze, and move it. This chapter is about <strong>compute</strong> — the servers and processing engines that do the actual work on your data. Think of S3 as the filing cabinet and compute as the desk where you sit to do the work. In the cloud, you do not buy a desk — you rent one by the hour, and you can switch to a bigger desk whenever you need to.</p>
+
+      <div class="key-concept">
+        <div class="key-concept-title">Why Compute Matters for Data Engineers</div>
+        <p>Every data pipeline has three stages: extract, transform, and load. The "transform" step is where compute does the heavy lifting — joining tables, aggregating millions of rows, cleaning messy data, running ML models. Choosing the right compute service and the right size determines whether your pipeline finishes in 10 minutes or 10 hours, and whether it costs $5 or $500.</p>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════ BEGINNER ═══════════════════════════════════════════════ -->
+      <div class="difficulty-section beginner">
+        <span class="difficulty-badge beginner">Beginner</span>
+        <h2>What Is "Compute" in the Cloud?</h2>
+
+        <p>If you have ever run a Python script on your laptop, you have used <em>compute</em>. Your laptop's CPU and RAM processed the instructions. In the cloud, <span class="term-ref">compute</span> means the same thing — CPU and RAM — except the hardware sits in an AWS data center and you access it over the internet. You rent it by the second or hour, and you can get as much or as little as you need, whenever you need it.</p>
+
+        <div class="term-def" data-term="compute">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Compute</div>
+            <p class="term-def-desc">The processing power (CPU, memory, and sometimes GPU) used to run applications, process data, and execute code. In the cloud, compute is a service you rent rather than hardware you own.</p>
+          </div>
+        </div>
+
+        <p>Imagine you run a bakery. Sometimes you need one oven (a small Python script), and sometimes you need ten ovens for a big catering order (processing a terabyte of data). In a traditional setup, you would have to buy ten ovens and let nine sit idle most of the time. In the cloud, you rent ovens by the hour — one on quiet days, ten on busy days, and zero when you are closed.</p>
+
+        <h2>Amazon EC2: Your Virtual Server in the Cloud</h2>
+
+        <p><span class="term-ref">Amazon EC2</span> (Elastic Compute Cloud) is the most fundamental compute service in AWS. It gives you a virtual server — called an <span class="term-ref">instance</span> — that runs in an AWS data center. You choose the operating system, the amount of CPU and memory, and what software to install. It behaves just like a physical server, except you can create or destroy it in seconds.</p>
+
+        <div class="term-def" data-term="amazon-ec2">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Amazon EC2 (Elastic Compute Cloud)</div>
+            <p class="term-def-desc">AWS's virtual server service. You launch instances (virtual machines) with your choice of operating system, CPU, memory, and storage, paying only for the time they are running.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="instance">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Instance</div>
+            <p class="term-def-desc">A single virtual server running in EC2. Each instance has its own CPU, memory, networking, and storage — just like a physical computer, but virtualized and rented by the hour or second.</p>
+          </div>
+        </div>
+
+        <p>Before you can launch an instance, you need to understand a few key concepts.</p>
+
+        <h3>Key EC2 Concepts</h3>
+
+        <div class="term-def" data-term="ami">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">AMI (Amazon Machine Image)</div>
+            <p class="term-def-desc">A template that contains the software configuration (operating system, application server, applications) needed to launch your instance. Think of it as a blueprint or a pre-installed disk image for your virtual server.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="instance-type">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Instance Type</div>
+            <p class="term-def-desc">The hardware specifications of your instance — how many vCPUs (virtual CPUs), how much RAM, what type of storage, and whether it has a GPU. Example: m5.xlarge gives you 4 vCPUs and 16 GB RAM.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="key-pair">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Key Pair</div>
+            <p class="term-def-desc">A security credential consisting of a public key (stored by AWS) and a private key (downloaded by you) used to securely connect to your EC2 instance via SSH. You must have the private key to log in — there is no password-based login by default.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="security-group">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Security Group</div>
+            <p class="term-def-desc">A virtual firewall for your EC2 instance that controls inbound and outbound network traffic. You define rules like "allow SSH (port 22) from my IP address" or "allow HTTP (port 80) from anywhere." By default, all inbound traffic is denied.</p>
+          </div>
+        </div>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>Think of these concepts like setting up a new laptop: the AMI is the factory image with the OS pre-installed, the instance type is the hardware spec sheet (i5 vs i9, 8GB vs 64GB), the key pair is the password to log in, and the security group is the firewall that decides who can connect to your machine.</p>
+        </div>
+
+        <h2>Launching Your First EC2 Instance</h2>
+
+        <p>Let us walk through launching an EC2 instance from the AWS Management Console. This is the hands-on foundation everything else builds on.</p>
+
+        <h3>Step-by-Step: Launch an EC2 Instance</h3>
+
+        <ol>
+          <li><strong>Open the EC2 Console:</strong> Log in to the AWS Management Console, search for "EC2," and click the EC2 service.</li>
+          <li><strong>Click "Launch Instance":</strong> You will see a big orange button. Click it.</li>
+          <li><strong>Name your instance:</strong> Give it a meaningful name like "my-first-data-server."</li>
+          <li><strong>Choose an AMI:</strong> Select "Amazon Linux 2023 AMI" — this is the default and works well for data engineering. It comes with Python pre-installed.</li>
+          <li><strong>Choose an instance type:</strong> The default is t2.micro (free tier eligible). For data work, you will eventually want something bigger, but start here to learn.</li>
+          <li><strong>Create a key pair:</strong> Click "Create new key pair," name it "my-ec2-key," select RSA and .pem format, then download it. Keep this file safe — you cannot download it again.</li>
+          <li><strong>Configure security group:</strong> Under "Network settings," select "Allow SSH traffic from" and choose "My IP." This lets only you connect to the instance.</li>
+          <li><strong>Review and launch:</strong> Scroll down, review your settings, and click "Launch instance."</li>
+          <li><strong>Wait for it:</strong> It takes 30-60 seconds for the instance to enter the "Running" state.</li>
+        </ol>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>Never allow SSH access from "Anywhere" (0.0.0.0/0) in production. Always restrict it to your specific IP address or a VPN. Exposing SSH to the entire internet is one of the most common ways attackers compromise EC2 instances.</p>
+        </div>
+
+        <h2>Connecting to Your EC2 Instance via SSH</h2>
+
+        <p>Once your instance is running, you need to connect to it to install software and run commands. You do this using <span class="term-ref">SSH</span> (Secure Shell), which gives you a terminal on the remote machine.</p>
+
+        <div class="term-def" data-term="ssh">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">SSH (Secure Shell)</div>
+            <p class="term-def-desc">A network protocol that provides a secure, encrypted connection to a remote computer. You use SSH to log in to your EC2 instance from your laptop and run commands as if you were sitting in front of it.</p>
+          </div>
+        </div>
+
+        <h3>Connecting from Mac/Linux</h3>
+
+        <pre><code class="language-bash"># First, set correct permissions on your key file (SSH will reject it otherwise)
+chmod 400 ~/Downloads/my-ec2-key.pem
+
+# Connect to your instance (replace the IP with your instance's public IP)
+# For Amazon Linux AMI, the default username is 'ec2-user'
+ssh -i ~/Downloads/my-ec2-key.pem ec2-user@54.123.45.67</code></pre>
+
+        <h3>Connecting from Windows</h3>
+
+        <p>Use PuTTY or the built-in Windows SSH client (available in Windows 10+). If using PuTTY, you must convert the .pem file to .ppk format using PuTTYgen first.</p>
+
+        <pre><code class="language-bash"># Windows 10+ PowerShell (no conversion needed)
+ssh -i C:\Users\you\Downloads\my-ec2-key.pem ec2-user@54.123.45.67</code></pre>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>You can find your instance's public IP in the EC2 Console: select your instance, look at the "Public IPv4 address" field in the details panel. If this field is empty, your instance may be in a private subnet without a public IP.</p>
+        </div>
+
+        <h2>Installing Python and PySpark on EC2</h2>
+
+        <p>Once you are connected via SSH, you can install data engineering tools. Amazon Linux 2023 already has Python 3, but you will need Java (for PySpark) and PySpark itself.</p>
+
+        <pre><code class="language-bash"># Update the system packages
+sudo yum update -y
+
+# Install Java (required for Spark)
+sudo yum install -y java-17-amazon-corretto
+
+# Verify Java installation
+java -version
+
+# Install pip if not present
+sudo yum install -y python3-pip
+
+# Install PySpark
+pip3 install pyspark
+
+# Verify PySpark installation
+python3 -c "import pyspark; print(pyspark.__version__)"</code></pre>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Manually installing software on an EC2 instance like this is fine for learning. In production, you would bake these installations into a custom AMI or use a bootstrap script (covered later in this chapter) so every new instance starts with the right software pre-installed.</p>
+        </div>
+
+        <h2>What Is Amazon EMR?</h2>
+
+        <p>Running PySpark on a single EC2 instance works, but it only uses one machine's resources. Real data engineering workloads process gigabytes or terabytes of data, and that requires <em>many</em> machines working together. You could manually launch dozens of EC2 instances, install Spark on each one, configure them to talk to each other, and manage the cluster yourself — but that is painful and error-prone.</p>
+
+        <p><span class="term-ref">Amazon EMR</span> (Elastic MapReduce) does all of this for you. It is a managed service that provisions a <span class="term-ref">cluster</span> of EC2 instances, installs big data frameworks (Spark, Hadoop, Hive, Presto, Flink, and more), configures them to work together, and gives you a simple way to submit jobs.</p>
+
+        <div class="term-def" data-term="amazon-emr">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Amazon EMR (Elastic MapReduce)</div>
+            <p class="term-def-desc">A managed cluster platform from AWS that simplifies running big data frameworks like Apache Spark, Hadoop, and Hive on AWS. EMR handles the provisioning, configuration, and tuning of the cluster so you can focus on your data processing logic.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="cluster">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Cluster</div>
+            <p class="term-def-desc">A group of computers (instances) that work together as a single system to process data. In EMR, a cluster typically consists of one master node and multiple worker nodes that share the processing workload.</p>
+          </div>
+        </div>
+
+        <h3>Why Use EMR Instead of Raw EC2?</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Task</th><th>On Raw EC2</th><th>On EMR</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Provision 10 nodes</td><td>Launch 10 instances manually</td><td>One click or API call</td></tr>
+              <tr><td>Install Spark</td><td>SSH into each node, install manually</td><td>Pre-installed and configured</td></tr>
+              <tr><td>Configure YARN</td><td>Manual XML editing on every node</td><td>Auto-configured</td></tr>
+              <tr><td>Add/remove nodes</td><td>Launch/terminate instances, reconfigure</td><td>Resize with one click</td></tr>
+              <tr><td>Monitor health</td><td>Build your own monitoring</td><td>Built-in Ganglia, CloudWatch</td></tr>
+              <tr><td>Terminate cluster</td><td>Terminate each instance individually</td><td>One click terminates everything</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>EMR Cluster Architecture</h3>
+
+        <p>An EMR cluster has three types of <span class="term-ref">node</span>, each with a distinct role:</p>
+
+        <div class="term-def" data-term="node">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Node</div>
+            <p class="term-def-desc">A single EC2 instance within an EMR cluster. Each node is assigned a specific role: master, core, or task.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="master-node">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Master Node</div>
+            <p class="term-def-desc">The node that manages the cluster. It runs the YARN ResourceManager, the Hadoop NameNode (HDFS), and coordinates the distribution of work to other nodes. There is exactly one master node per cluster. If it fails, the cluster fails.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="core-node">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Core Node</div>
+            <p class="term-def-desc">A worker node that runs tasks AND stores data in HDFS. Core nodes are essential — removing them can cause data loss in HDFS. They run the YARN NodeManager and HDFS DataNode.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="task-node">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Task Node</div>
+            <p class="term-def-desc">A worker node that only runs tasks — it does not store HDFS data. Task nodes are optional and can be added or removed without data loss. They are ideal for adding temporary processing power (e.g., using Spot Instances).</p>
+          </div>
+        </div>
+
+        <div class="arch-diagram">
+          <pre>
+  +-------------------+
+  |    Master Node    |   Manages cluster, YARN ResourceManager,
+  |                   |   HDFS NameNode, application history
+  +--------+----------+
+           |
+    +------+------+------+
+    |             |      |
+  +---+    +---+    +---+    +---+
+  | C |    | C |    | T |    | T |    C = Core Node (runs tasks + stores HDFS data)
+  |   |    |   |    |   |    |   |    T = Task Node (runs tasks only, no HDFS)
+  +---+    +---+    +---+    +---+
+          </pre>
+        </div>
+
+        <h2>Creating Your First EMR Cluster</h2>
+
+        <h3>Step-by-Step: Launch an EMR Cluster</h3>
+
+        <ol>
+          <li><strong>Open the EMR Console:</strong> In the AWS Management Console, search for "EMR" and click the Amazon EMR service.</li>
+          <li><strong>Click "Create cluster":</strong> You will see the cluster creation page.</li>
+          <li><strong>Choose "Go to advanced options":</strong> The quick create option is limited. Advanced options let you pick exactly what you need.</li>
+          <li><strong>Select software:</strong> Check "Spark" and "Hadoop" (these are pre-selected). You can also add Hive, Presto, or JupyterHub if needed.</li>
+          <li><strong>Configure hardware:</strong> For learning, use 1 master node (m5.xlarge) and 2 core nodes (m5.xlarge). This gives you a small but functional cluster.</li>
+          <li><strong>Choose purchasing option:</strong> Select "On-Demand" for reliability while learning.</li>
+          <li><strong>Select an EC2 key pair:</strong> Use the same key pair you created earlier for EC2.</li>
+          <li><strong>Set permissions:</strong> Choose an existing IAM role or let EMR create a default one. The EMR role needs permission to access S3.</li>
+          <li><strong>Click "Create cluster":</strong> The cluster will start provisioning. This takes 5-15 minutes.</li>
+        </ol>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>EMR clusters are expensive. An m5.xlarge costs roughly $0.23/hour, and a 3-node cluster is about $0.69/hour. Always terminate your cluster when you are done. If you leave it running over the weekend, it will cost you about $12. An accidental month-long cluster will cost over $500.</p>
+        </div>
+
+        <h2>Running a PySpark Job on EMR</h2>
+
+        <p>Once your EMR cluster is running and waiting, you can submit a Spark job. There are two ways: SSH into the master node, or use EMR Steps from the console.</p>
+
+        <h3>Method 1: SSH into the Master Node</h3>
+
+        <pre><code class="language-bash"># SSH into the master node (find the public DNS in the EMR console)
+ssh -i ~/Downloads/my-ec2-key.pem hadoop@ec2-54-123-45-67.compute-1.amazonaws.com
+
+# Spark is already installed! Just run PySpark
+pyspark
+
+# In the PySpark shell, try reading from S3:
+df = spark.read.csv("s3://my-bucket/data/sales.csv", header=True, inferSchema=True)
+df.show(5)
+df.groupBy("region").sum("amount").show()</code></pre>
+
+        <h3>Method 2: Using EMR Steps</h3>
+
+        <p>An EMR Step is a unit of work you submit to the cluster. The cluster runs it and reports success or failure.</p>
+
+        <pre><code class="language-bash"># Submit a PySpark job as an EMR Step via the AWS CLI
+aws emr add-steps --cluster-id j-2ABC123DEF456 \
+  --steps Type=Spark,Name="My-Spark-Job",ActionOnFailure=CONTINUE,\
+Args=[--deploy-mode,cluster,--master,yarn,s3://my-bucket/scripts/my_job.py]</code></pre>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>When you SSH into the EMR master node, the default username is <code>hadoop</code> (not <code>ec2-user</code> as with regular EC2). The hostname you use is the "Master public DNS" shown in the EMR console, not a raw IP address.</p>
+        </div>
+
+        <h2>Understanding EMR Instance Types for Data Engineering</h2>
+
+        <p>Choosing the right instance type for each node type is critical. Here is a quick guide for data engineering workloads:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Node Type</th><th>Recommended Instance</th><th>Why</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Master</td><td>m5.xlarge or m5.2xlarge</td><td>Needs enough memory for YARN ResourceManager and HDFS NameNode, but does not process data</td></tr>
+              <tr><td>Core</td><td>r5.xlarge or r5.2xlarge</td><td>Memory-optimized for data processing AND reliable HDFS storage</td></tr>
+              <tr><td>Task</td><td>r5.xlarge (On-Demand or Spot)</td><td>Memory-optimized for processing; Spot is safe here since no HDFS data is stored</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Auto-Scaling Groups: Automatic Capacity Adjustment</h2>
+
+        <p>Data workloads are often bursty. Your ETL pipeline might need 20 machines at 2 AM when processing nightly batches, but only 2 machines the rest of the day. An <span class="term-ref">Auto-Scaling Group</span> automatically adjusts the number of EC2 instances based on rules you define, so you pay only for what you use.</p>
+
+        <div class="term-def" data-term="auto-scaling-group">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Auto-Scaling Group (ASG)</div>
+            <p class="term-def-desc">An AWS service that automatically adjusts the number of EC2 instances in a group based on conditions you define (like CPU utilization or a schedule). It ensures you have enough capacity during peak times and saves money by scaling down during quiet periods.</p>
+          </div>
+        </div>
+
+        <p>For data engineering, Auto-Scaling Groups are most commonly used for:</p>
+        <ul>
+          <li>Worker nodes in a custom Spark or Airflow setup</li>
+          <li>Data processing API servers</li>
+          <li>Batch processing fleets that spin up on a schedule</li>
+        </ul>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>EMR has its own built-in scaling mechanism called EMR Managed Scaling (covered in the Intermediate section). For EMR clusters, use Managed Scaling instead of Auto-Scaling Groups. For standalone EC2 fleets, use Auto-Scaling Groups.</p>
+        </div>
+
+      </div><!-- end beginner -->
+
+      <!-- ═══════════════════════════════════════════════ INTERMEDIATE ═══════════════════════════════════════════════ -->
+      <div class="difficulty-section intermediate">
+        <span class="difficulty-badge intermediate">Intermediate</span>
+        <h2>EC2 Instance Types Deep Dive</h2>
+
+        <p>AWS offers over 500 instance types. They are organized into <strong>families</strong> — each family is optimized for a specific type of workload. The naming convention is: <code>{family}{generation}.{size}</code>. For example, <code>r5.2xlarge</code> means: memory-optimized family (r), 5th generation, double-extra-large size.</p>
+
+        <div class="term-def" data-term="general-purpose-instances">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">General Purpose Instances (M, T families)</div>
+            <p class="term-def-desc">Instances that provide a balanced ratio of CPU, memory, and networking. Good for applications that do not have extreme requirements in any one dimension. Data engineers use these for master nodes, small ETL scripts, and Airflow schedulers.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="compute-optimized-instances">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Compute Optimized Instances (C family)</div>
+            <p class="term-def-desc">Instances with a high ratio of vCPUs to memory, ideal for compute-bound applications like batch processing, distributed analytics, and ML inference. Data engineers use these for CPU-heavy transformations and compression tasks.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="memory-optimized-instances">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Memory Optimized Instances (R, X families)</div>
+            <p class="term-def-desc">Instances with a high ratio of memory to vCPUs, designed for memory-intensive workloads like in-memory databases, real-time big data analytics, and Spark executors processing large datasets. The "R" stands for RAM. Data engineers use these heavily for Spark core and task nodes.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="storage-optimized-instances">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Storage Optimized Instances (I, D families)</div>
+            <p class="term-def-desc">Instances with direct-attached NVMe storage optimized for very high sequential read/write performance. Used for NoSQL databases (Cassandra, MongoDB), data warehouses, and HDFS in EMR clusters that need local disk performance.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="accelerated-computing-instances">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Accelerated Computing Instances (P, G, Inf, Trn families)</div>
+            <p class="term-def-desc">Instances with hardware accelerators (GPUs or custom ASICs) for workloads like ML training, video encoding, and scientific computing. Data engineers encounter these when training ML models or running GPU-accelerated data processing (e.g., RAPIDS on Spark).</p>
+          </div>
+        </div>
+
+        <h3>Instance Family Quick-Reference for Data Engineers</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Family</th><th>Prefix</th><th>vCPU:Memory Ratio</th><th>Data Engineering Use Case</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>General Purpose</td><td>M, T</td><td>1:4</td><td>Master nodes, Airflow, lightweight scripts</td></tr>
+              <tr><td>Compute Optimized</td><td>C</td><td>1:2</td><td>Compression, encoding, CPU-heavy transforms</td></tr>
+              <tr><td>Memory Optimized</td><td>R, X</td><td>1:8 (or more)</td><td>Spark executors, joins on large tables</td></tr>
+              <tr><td>Storage Optimized</td><td>I, D</td><td>1:4 + large NVMe</td><td>HDFS-intensive EMR, NoSQL databases</td></tr>
+              <tr><td>Accelerated</td><td>P, G</td><td>Varies + GPU</td><td>ML training, GPU-accelerated Spark</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>For PySpark on EMR, the R-family (memory-optimized) is almost always the right choice for core and task nodes. Spark is memory-hungry — it loads data into RAM for processing. Undersized memory leads to spilling to disk, which kills performance. Start with r5.xlarge and scale up or out from there.</p>
+        </div>
+
+        <h2>EMR Cluster Architecture Deep Dive</h2>
+
+        <p>Now that you understand the basics, let us look at how EMR really works under the hood.</p>
+
+        <h3>YARN: The Resource Manager</h3>
+
+        <p>When you run Spark on EMR, Spark does not directly manage the cluster's resources. Instead, it relies on <span class="term-ref">YARN</span> (Yet Another Resource Negotiator) — the resource management layer from Hadoop. YARN decides which node runs which task and how much memory and CPU each task gets.</p>
+
+        <div class="term-def" data-term="yarn">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">YARN (Yet Another Resource Negotiator)</div>
+            <p class="term-def-desc">The resource management layer in Hadoop that allocates CPU and memory to applications running on the cluster. On EMR, YARN manages all the worker node resources and decides where Spark executors run. Think of YARN as the operating system's process scheduler, but for a whole cluster.</p>
+          </div>
+        </div>
+
+        <h3>How Spark on YARN Works</h3>
+
+        <div class="arch-diagram">
+          <pre>
+  Spark Application Submission on YARN
+  =====================================
+
+  1. spark-submit → YARN ResourceManager (on Master)
+  2. ResourceManager → Allocate container for Spark ApplicationMaster
+  3. ApplicationMaster → Request executor containers from ResourceManager
+  4. ResourceManager → Allocate containers on NodeManagers (Core/Task nodes)
+  5. NodeManagers → Launch Spark executors in their containers
+  6. ApplicationMaster → Send tasks to executors
+
+  +------------------+       +------------------+       +------------------+
+  |   Master Node    |       |   Core Node 1    |       |   Task Node 1    |
+  | +--------------+ |       | +--------------+ |       | +--------------+ |
+  | | YARN         | |       | | YARN         | |       | | YARN         | |
+  | | Resource     | |------>| | NodeManager  | |------>| | NodeManager  | |
+  | | Manager      | |       | +--------------+ |       | +--------------+ |
+  | +--------------+ |       | +--------------+ |       | +--------------+ |
+  | +--------------+ |       | | Spark        | |       | | Spark        | |
+  | | Spark App    | |------>| | Executor 1   | |------>| | Executor 2   | |
+  | | Master       | |       | +--------------+ |       | +--------------+ |
+  | +--------------+ |       | | HDFS         | |       | (No HDFS data) |
+  +------------------+       | | DataNode     | |       +------------------+
+                             | +--------------+ |
+                             +------------------+</pre>
+        </div>
+
+        <h3>Instance Fleets vs. Uniform Instance Groups</h3>
+
+        <p>When you create an EMR cluster, you can choose how to provision your nodes:</p>
+
+        <div class="term-def" data-term="uniform-instance-groups">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Uniform Instance Groups</div>
+            <p class="term-def-desc">A cluster configuration where each node type (master, core, task) uses exactly one instance type. Simple to configure but inflexible — you cannot mix instance types within a node group, and Spot diversification is limited.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="instance-fleets">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Instance Fleets</div>
+            <p class="term-def-desc">A cluster configuration where each node type (master, core, task) can include multiple instance types and multiple purchasing options (On-Demand and Spot). This provides better Spot availability and lets EMR choose from a pool of instance types to find available capacity.</p>
+          </div>
+        </div>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Always use Instance Fleets for production EMR clusters, especially when using Spot Instances. With Instance Fleets, you can specify multiple instance types per node group. If one type is unavailable, EMR automatically provisions another. This dramatically reduces the risk of Spot interruptions causing cluster failure.</p>
+        </div>
+
+        <h2>EMR Step Execution vs. Transient vs. Long-Running Clusters</h2>
+
+        <p>There are three main patterns for running EMR clusters, and choosing the right one has a huge impact on cost and operational complexity.</p>
+
+        <h3>1. Transient (Step-Based) Clusters</h3>
+        <p>You create a cluster, run one or more steps (jobs), and then automatically terminate the cluster when all steps complete. This is the most cost-efficient pattern — you only pay for the minutes you use.</p>
+
+        <pre><code class="language-bash"># Create a transient cluster that auto-terminates after steps complete
+aws emr create-cluster \
+  --name "Transient-ETL-Cluster" \
+  --release-label emr-7.0.0 \
+  --applications Name=Spark \
+  --instance-type m5.xlarge \
+  --instance-count 3 \
+  --auto-terminate \
+  --steps Type=Spark,Name="ETL-Job",ActionOnFailure=TERMINATE_CLUSTER,\
+Args=[s3://my-bucket/scripts/etl_job.py]</code></pre>
+
+        <h3>2. Long-Running Clusters</h3>
+        <p>You keep a cluster running 24/7 and submit steps whenever you need. This is useful when you have frequent jobs throughout the day and the overhead of spinning up a cluster (5-15 minutes) is unacceptable. It costs more but provides low-latency job execution.</p>
+
+        <h3>3. EMR Step Execution on Existing Clusters</h3>
+        <p>You add steps to an already-running long-running cluster. Steps are queued and executed sequentially (or in parallel if step concurrency is enabled).</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Pattern</th><th>Cost</th><th>Latency</th><th>Best For</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Transient</td><td>Lowest (pay per minute)</td><td>5-15 min startup</td><td>Nightly ETL, one-off processing</td></tr>
+              <tr><td>Long-running</td><td>Higher (running 24/7)</td><td>Instant job submission</td><td>Continuous ingestion, ad-hoc queries</td></tr>
+              <tr><td>Step on existing</td><td>Shared with cluster</td><td>Fast (cluster exists)</td><td>Multiple daily jobs on shared cluster</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Spot Instances: Saving Up to 90% on Compute</h2>
+
+        <p><span class="term-ref">Spot Instances</span> are unused EC2 capacity that AWS sells at up to 90% off the On-Demand price. The catch? AWS can reclaim a Spot Instance with a 2-minute warning if the capacity is needed elsewhere. This makes them perfect for fault-tolerant workloads like Spark executors — if one gets reclaimed, Spark simply reruns the task on another node.</p>
+
+        <div class="term-def" data-term="spot-instances">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Spot Instances</div>
+            <p class="term-def-desc">Unused EC2 capacity offered at a significant discount (up to 90% off On-Demand). AWS can interrupt a Spot Instance with a 2-minute warning when the capacity is needed back. Ideal for fault-tolerant, flexible workloads like Spark task nodes, batch processing, and CI/CD.</p>
+          </div>
+        </div>
+
+        <h3>Spot Instance Pricing Example</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Instance Type</th><th>On-Demand Price/hr</th><th>Spot Price/hr</th><th>Savings</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>r5.xlarge</td><td>$0.252</td><td>~$0.070</td><td>72%</td></tr>
+              <tr><td>r5.2xlarge</td><td>$0.504</td><td>~$0.140</td><td>72%</td></tr>
+              <tr><td>c5.4xlarge</td><td>$0.680</td><td>~$0.190</td><td>72%</td></tr>
+              <tr><td>m5.xlarge</td><td>$0.192</td><td>~$0.053</td><td>72%</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout danger">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Danger</div>
+          <p>Never use Spot Instances for EMR master nodes or core nodes. The master node failing means the entire cluster dies. Core nodes store HDFS data — losing a core node on Spot can corrupt your data. Use Spot only for task nodes, which do not store persistent HDFS data and can be replaced safely.</p>
+        </div>
+
+        <h3>Spot Fleet for EMR</h3>
+
+        <p>A <span class="term-ref">Spot Fleet</span> is a collection of Spot Instance requests across multiple instance types and Availability Zones. Using Instance Fleets with multiple instance types on EMR effectively creates a Spot Fleet — if one instance type becomes too expensive or unavailable, EMR automatically tries the next one.</p>
+
+        <div class="term-def" data-term="spot-fleet">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Spot Fleet</div>
+            <p class="term-def-desc">A collection of Spot Instance requests that can span multiple instance types, Availability Zones, and pricing strategies. It automatically provisions the cheapest available instances that meet your specifications, improving availability and cost optimization.</p>
+          </div>
+        </div>
+
+        <h2>Auto-Scaling Groups for Data Workloads</h2>
+
+        <p>Beyond EMR's built-in scaling, you may use EC2 Auto-Scaling Groups for standalone EC2-based data processing. There are three scaling policies:</p>
+
+        <div class="term-def" data-term="target-tracking-scaling">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Target Tracking Scaling</div>
+            <p class="term-def-desc">A scaling policy that maintains a specific metric at a target value. For example, "keep average CPU at 60%." If CPU goes above 60%, the ASG adds instances; if below, it removes them. This is the simplest and most commonly used policy.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="step-scaling">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Step Scaling</div>
+            <p class="term-def-desc">A scaling policy that adds or removes a specific number of instances based on how much a metric exceeds a threshold. For example, "if CPU > 70% for 5 minutes, add 2 instances; if CPU > 85% for 5 minutes, add 5 instances." More granular control than target tracking.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="simple-scaling">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Simple Scaling</div>
+            <p class="term-def-desc">The original scaling policy — add or remove a fixed number of instances when a metric crosses a threshold. It waits for a cooldown period before taking another action. Less responsive than step scaling but simpler to configure.</p>
+          </div>
+        </div>
+
+        <h3>Recommended Scaling Policy for Data Workloads</h3>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>For data engineering workloads, use <strong>target tracking</strong> with a custom CloudWatch metric like "active Spark tasks" or "YARN pending memory." Target tracking is the easiest to configure and maintain. Only use step scaling when you need different responses at different severity levels.</p>
+        </div>
+
+        <h2>EC2 Placement Groups</h2>
+
+        <p>Placement groups control how EC2 instances are placed on the underlying physical hardware. This matters for performance-sensitive data workloads.</p>
+
+        <div class="term-def" data-term="placement-group-cluster">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Cluster Placement Group</div>
+            <p class="term-def-desc">Instances are placed close together on the same rack in a single Availability Zone. This maximizes network throughput (up to 10 Gbps) and minimizes latency between instances. Best for tightly-coupled HPC or distributed computing workloads where inter-node communication is frequent.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="placement-group-spread">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Spread Placement Group</div>
+            <p class="term-def-desc">Instances are placed on distinct hardware racks (each on a different rack). This isolates failures — if one rack fails, only one instance is affected. Best for small clusters of critical instances that must stay separated, like a distributed database quorum.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="placement-group-partition">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Partition Placement Group</div>
+            <p class="term-def-desc">Instances are divided into partitions (logical groups), each on its own rack. Instances within a partition share the same rack, but different partitions are on different racks. Designed for large distributed data frameworks like Hadoop, Cassandra, and Spark — each partition acts as a failure domain.</p>
+          </div>
+        </div>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>For EMR clusters running Spark, use a <strong>partition placement group</strong> if your workload has heavy inter-node shuffle traffic. The partition model aligns with HDFS replication and Spark's fault tolerance — losing a partition means losing one replica, not all copies.</p>
+        </div>
+
+        <h2>EMR Managed Scaling</h2>
+
+        <p><span class="term-ref">EMR Managed Scaling</span> is AWS's built-in auto-scaling for EMR clusters. Instead of manually configuring Auto-Scaling Groups, you enable Managed Scaling and EMR automatically adds or removes nodes based on the workload.</p>
+
+        <div class="term-def" data-term="emr-managed-scaling">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EMR Managed Scaling</div>
+            <p class="term-def-desc">An EMR feature that automatically scales the cluster's core and task nodes up or down based on workload demand. You specify minimum and maximum node counts, and EMR handles the rest. It uses YARN metrics and Spark workload patterns to make scaling decisions.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-bash"># Enable Managed Scaling when creating a cluster
+aws emr create-cluster \
+  --name "Auto-Scaling-EMR" \
+  --release-label emr-7.0.0 \
+  --applications Name=Spark \
+  --instance-type r5.xlarge \
+  --instance-count 3 \
+  --managed-scaling-policy '{
+    "ComputeLimits": {
+      "MinimumCapacityUnits": 2,
+      "MaximumCapacityUnits": 10,
+      "UnitType": "Instances",
+      "MaximumOnDemandCapacityUnits": 2,
+      "MaximumCoreCapacityUnits": 2
+    }
+  }'</code></pre>
+
+        <h2>Right-Sizing Instances: Choosing What You Actually Need</h2>
+
+        <p>Right-sizing means picking the instance type and count that matches your workload. Too small and your job takes forever or crashes with OOM errors. Too big and you waste money. Here is how to approach it:</p>
+
+        <h3>Step 1: Estimate Your Data Size</h3>
+        <pre><code class="language-python"># Rough calculation for Spark executor sizing
+data_size_gb = 500  # your input data size
+parallelism = 200   # default spark.sql.shuffle.partitions
+
+# Rule of thumb: each executor processes 2-5 GB of data
+# And you want ~5 executors per core node
+executors_needed = data_size_gb / 3  # ~167 executors for 500 GB
+
+# With r5.xlarge (4 vCPU, 32 GB RAM)
+# Each executor gets ~5 cores and ~20 GB RAM (after YARN overhead)
+instances_needed = executors_needed / 5  # ~34 core instances
+
+print(f"Estimated instances needed: {instances_needed}")
+print(f"Hourly cost at $0.252/instance: ${instances_needed * 0.252:.2f}")</code></pre>
+
+        <h3>Step 2: Monitor and Adjust</h3>
+        <p>Use CloudWatch metrics to check if your instances are underutilized:</p>
+        <ul>
+          <li><strong>CPUUtilization</strong> — if consistently below 40%, consider smaller instances</li>
+          <li><strong>MemoryUtilization</strong> — if consistently above 85%, you need more memory</li>
+          <li><strong>NetworkIn/Out</strong> — if hitting limits, consider larger instances with higher network bandwidth</li>
+          <li><strong>StatusCheckFailed</strong> — indicates hardware issues; replace the instance</li>
+        </ul>
+
+        <h2>Bootstrapping EC2 and EMR</h2>
+
+        <p>Instead of manually SSH-ing into each instance to install software, you can use bootstrap scripts that run automatically when an instance launches.</p>
+
+        <h3>EC2 User Data</h3>
+
+        <p>When you launch an EC2 instance, you can provide a <span class="term-ref">user data</span> script that runs as root on first boot.</p>
+
+        <div class="term-def" data-term="user-data">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">User Data</div>
+            <p class="term-def-desc">A script or configuration data that runs automatically when an EC2 instance launches for the first time. It is commonly used to install packages, configure services, and set up the instance environment without manual intervention.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-bash">#!/bin/bash
+# EC2 User Data script — runs as root on first boot
+yum update -y
+yum install -y java-17-amazon-corretto python3-pip
+pip3 install pyspark boto3 pandas
+
+# Create a working directory
+mkdir -p /home/ec2-user/data
+chown ec2-user:ec2-user /home/ec2-user/data
+
+# Download a startup script from S3
+aws s3 cp s3://my-bucket/scripts/startup.sh /home/ec2-user/startup.sh
+chmod +x /home/ec2-user/startup.sh
+su - ec2-user -c "/home/ec2-user/startup.sh"</code></pre>
+
+        <h3>EMR Bootstrap Actions</h3>
+
+        <p>EMR has its own mechanism called <span class="term-ref">bootstrap actions</span> — scripts that run on every node (master, core, and task) before Hadoop and Spark start.</p>
+
+        <div class="term-def" data-term="bootstrap-actions">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Bootstrap Actions</div>
+            <p class="term-def-desc">Scripts that run on every node in an EMR cluster before Hadoop and other applications start. Use them to install additional software, configure settings, or prepare the cluster environment. Bootstrap actions run as the root user.</p>
+          </div>
+        </div>
+
+        <pre><code class="language-bash">#!/bin/bash
+# EMR Bootstrap Action: install Python packages
+# Save this as s3://my-bucket/bootstrap/install_packages.sh
+
+# Install additional Python packages
+pip3 install delta-spark great_expectations dbt-core
+
+# Configure Spark defaults
+cat &lt;&lt;'EOF' &gt;&gt; /etc/spark/conf/spark-defaults.conf
+spark.sql.adaptive.enabled true
+spark.sql.adaptive.coalescePartitions.enabled true
+spark.serializer org.apache.spark.serializer.KryoSerializer
+EOF
+
+echo "Bootstrap complete!"</code></pre>
+
+        <pre><code class="language-bash"># Reference the bootstrap action when creating the cluster
+aws emr create-cluster \
+  --name "Bootstrapped-EMR" \
+  --release-label emr-7.0.0 \
+  --applications Name=Spark \
+  --instance-type r5.xlarge \
+  --instance-count 3 \
+  --bootstrap-actions Path=s3://my-bucket/bootstrap/install_packages.sh,Name="Install-Packages"</code></pre>
+
+        <h2>EC2 Instance Store vs. EBS Volumes</h2>
+
+        <p>EC2 instances can use two types of storage, and the choice matters for data workloads:</p>
+
+        <div class="term-def" data-term="instance-store">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Instance Store</div>
+            <p class="term-def-desc">Physical storage that is directly attached to the host computer running your EC2 instance. It provides very high I/O performance but is ephemeral — data is lost when the instance stops, hibernates, or terminates. Ideal for temporary data like Spark shuffle files and intermediate cache.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="ebs-volumes">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EBS (Elastic Block Store) Volumes</div>
+            <p class="term-def-desc">Network-attached persistent storage that persists independently of the EC2 instance. It is slower than instance store (network latency) but data survives instance stops and terminations. Used for root volumes, HDFS in EMR, and any data that must persist.</p>
+          </div>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>Instance Store</th><th>EBS Volume</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Performance</td><td>Very high (local NVMe)</td><td>Good (network-attached)</td></tr>
+              <tr><td>Persistence</td><td>Lost on stop/terminate</td><td>Persists independently</td></tr>
+              <tr><td>Cost</td><td>Included in instance price</td><td>Additional cost per GB</td></tr>
+              <tr><td>Use for Spark</td><td>Shuffle files, local cache</td><td>Root volume, HDFS data</td></tr>
+              <tr><td>Instance types</td><td>I3, I4i, C5d, M5d, R5d</td><td>All instances</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>For EMR clusters, use instance store-backed instances (like i3, r5d) for core nodes when you need high HDFS throughput. Use EBS-backed instances for task nodes since they do not store persistent data. Configure Spark to use instance store for shuffle directories by setting <code>spark.local.dir</code> to the instance store mount point.</p>
+        </div>
+
+      </div><!-- end intermediate -->
+
+      <!-- ═══════════════════════════════════════════════ ADVANCED ═══════════════════════════════════════════════ -->
+      <div class="difficulty-section advanced">
+        <span class="difficulty-badge advanced">Advanced</span>
+        <h2>Capacity Reservations for Critical Workloads</h2>
+
+        <p>Sometimes you need guaranteed capacity — not just the ability to launch instances, but the assurance that AWS actually has hardware available for you. During peak demand periods (like AWS re:Invent or major events), even On-Demand instances may be unavailable in certain Availability Zones. <span class="term-ref">Capacity Reservations</span> solve this problem.</p>
+
+        <div class="term-def" data-term="capacity-reservation">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Capacity Reservation</div>
+            <p class="term-def-desc">A reservation of EC2 capacity in a specific Availability Zone for any duration. You reserve capacity and it is available immediately when you need it, even during periods of extremely high demand. You pay the On-Demand rate only when instances are running in the reserved capacity.</p>
+          </div>
+        </div>
+
+        <h3>When Data Engineers Need Capacity Reservations</h3>
+        <ul>
+          <li><strong>Time-critical pipelines:</strong> If your nightly ETL job MUST run at 2 AM and there is no room for "capacity unavailable" errors, reserve capacity.</li>
+          <li><strong>SLA-bound services:</strong> If your data platform serves real-time dashboards and downtime costs money per minute.</li>
+          <li><strong>Compliance windows:</strong> If regulatory requirements mandate data processing within a specific time window.</li>
+        </ul>
+
+        <pre><code class="language-bash"># Create a Capacity Reservation
+aws ec2 create-capacity-reservation \
+  --instance-type r5.4xlarge \
+  --instance-platform "Linux/UNIX" \
+  --availability-zone us-east-1a \
+  --instance-count 10 \
+  --tenancy default
+
+# The response includes a CapacityReservationId
+# Use it when launching instances to ensure they run in the reserved capacity
+aws ec2 run-instances \
+  --image-id ami-0abcdef1234567890 \
+  --instance-type r5.4xlarge \
+  --capacity-reservation-specification CapacityReservationTarget={CapacityReservationId=cr-0abc123456def7890}</code></pre>
+
+        <div class="callout tip">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+          <p>Combine Capacity Reservations with Savings Plans to get both capacity guarantees AND cost savings. A Savings Plan gives you the discount; the Capacity Reservation gives you the guarantee that hardware exists when you need it.</p>
+        </div>
+
+        <h2>EMR on EKS: Spark on Kubernetes</h2>
+
+        <p>Traditional EMR runs on a dedicated cluster of EC2 instances. <span class="term-ref">EMR on EKS</span> takes a different approach — it runs Spark on <span class="term-ref">Amazon EKS</span> (Elastic Kubernetes Service), AWS's managed Kubernetes platform.</p>
+
+        <div class="term-def" data-term="emr-on-eks">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EMR on EKS</div>
+            <p class="term-def-desc">A deployment option for Amazon EMR that runs Apache Spark on Amazon EKS (Kubernetes). Instead of provisioning a dedicated EMR cluster, you submit Spark jobs to an EKS cluster that can also run other containerized workloads. This enables multi-tenant resource sharing and finer-grained scaling.</p>
+          </div>
+        </div>
+
+        <div class="term-def" data-term="amazon-eks">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">Amazon EKS (Elastic Kubernetes Service)</div>
+            <p class="term-def-desc">A managed Kubernetes service from AWS that runs the Kubernetes control plane across multiple Availability Zones. Kubernetes is a container orchestration platform — it automates deploying, scaling, and managing containerized applications.</p>
+          </div>
+        </div>
+
+        <h3>EMR on EKS vs. Traditional EMR</h3>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Feature</th><th>Traditional EMR</th><th>EMR on EKS</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Cluster type</td><td>Dedicated EC2 instances</td><td>Shared EKS cluster (pods)</td></tr>
+              <tr><td>Resource isolation</td><td>Separate clusters</td><td>Namespaces and resource quotas</td></tr>
+              <tr><td>Multi-tenancy</td><td>One team per cluster typically</td><td>Multiple teams share EKS cluster</td></tr>
+              <tr><td>Startup time</td><td>5-15 min for new cluster</td><td>Seconds (pods on existing EKS)</td></tr>
+              <tr><td>Cost model</td><td>EC2 instances 24/7 (or transient)</td><td>Pod-level, fine-grained</td></tr>
+              <tr><td>Complexity</td><td>Simpler (managed for you)</td><td>Higher (need EKS knowledge)</td></tr>
+              <tr><td>Best for</td><td>Dedicated big data workloads</td><td>Organizations already using Kubernetes</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code class="language-bash"># Submit a Spark job on EMR on EKS
+aws emr-containers start-job-run \
+  --virtual-cluster-id my-virtual-cluster \
+  --name "spark-etl-job" \
+  --execution-role-arn arn:aws:iam::123456789012:role/EMRExecutionRole \
+  --release-label emr-7.0.0-latest \
+  --job-driver '{
+    "sparkSubmitJobDriver": {
+      "entryPoint": "s3://my-bucket/scripts/etl_job.py",
+      "sparkSubmitParameters": "--conf spark.executor.instances=5 --conf spark.executor.memory=8G --conf spark.driver.memory=4G"
+    }
+  }'</code></pre>
+
+        <h2>EMR Serverless: No Cluster Management at All</h2>
+
+        <p><span class="term-ref">EMR Serverless</span> takes the abstraction even further — you do not manage EC2 instances, EKS clusters, or even a virtual cluster. You simply submit a Spark or Hive job, and AWS runs it on its own infrastructure.</p>
+
+        <div class="term-def" data-term="emr-serverless">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EMR Serverless</div>
+            <p class="term-def-desc">A serverless deployment option for Amazon EMR where you submit Spark or Hive jobs without provisioning or managing any infrastructure. AWS automatically provisions, configures, and scales the compute resources needed to run your application. You pay only for the resources used while your job is running.</p>
+          </div>
+        </div>
+
+        <h3>EMR Serverless Pricing Model</h3>
+        <p>EMR Serverless charges per vCPU-hour and per GB-hour of memory, with a 1-minute minimum. This means:</p>
+        <ul>
+          <li>A job that uses 10 vCPUs and 80 GB RAM for 5 minutes costs the same fraction as 10 minutes of a smaller job</li>
+          <li>No idle costs — you pay zero when no jobs are running</li>
+          <li>No cluster startup time — AWS pre-warms capacity</li>
+        </ul>
+
+        <pre><code class="language-bash"># Create an EMR Serverless application
+aws emr-serverless create-application \
+  --name "my-spark-app" \
+  --type SPARK \
+  --release-label emr-7.0.0
+
+# Submit a Spark job to EMR Serverless
+aws emr-serverless start-job-run \
+  --application-id 00abc123def456 \
+  --execution-role-arn arn:aws:iam::123456789012:role/EMRServerlessRole \
+  --job-driver '{
+    "sparkSubmit": {
+      "entryPoint": "s3://my-bucket/scripts/etl_job.py",
+      "sparkSubmitParameters": "--conf spark.executor.cores=4 --conf spark.executor.memory=16G"
+    }
+  }'</code></pre>
+
+        <h3>EMR Serverless Limitations</h3>
+        <ul>
+          <li><strong>No HDFS:</strong> All data must be in S3 — there is no local HDFS. This means no HDFS-dependent workloads.</li>
+          <li><strong>Limited customization:</strong> You cannot install custom daemons or modify the OS. Bootstrap actions are not supported (only custom images).</li>
+          <li><strong>Cold start:</strong> The first job after idle time may take 30-60 seconds to warm up. Pre-initialized capacity can reduce this.</li>
+          <li><strong>Maximum resources:</strong> There are per-job limits on vCPUs and memory. Very large workloads may still need traditional EMR.</li>
+        </ul>
+
+        <div class="callout bestpractice">
+          <div class="callout-title"><span class="callout-key">&#10003;</span> Best Practice</div>
+          <p>Use EMR Serverless for simple, well-defined Spark jobs (ETL scripts, scheduled transforms) where you want zero infrastructure management. Use traditional EMR for complex, multi-application clusters or workloads that need HDFS. Use EMR on EKS when your organization already runs Kubernetes and wants to share infrastructure across teams.</p>
+        </div>
+
+        <h2>GPU Instances for Data Processing</h2>
+
+        <p>Most data engineering work is CPU and memory bound, but some workloads benefit from <span class="term-ref">GPU acceleration</span>:</p>
+
+        <div class="term-def" data-term="gpu-acceleration">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">GPU Acceleration</div>
+            <p class="term-def-desc">Using Graphics Processing Units (GPUs) to speed up specific types of computation. GPUs excel at parallel math operations, making them ideal for ML training, deep learning inference, and increasingly for data processing tasks like sorting and joins using libraries like RAPIDS.</p>
+          </div>
+        </div>
+
+        <h3>When Data Engineers Need GPUs</h3>
+        <ul>
+          <li><strong>ML model training:</strong> Training a model as part of your data pipeline (e.g., daily recommendation model refresh)</li>
+          <li><strong>GPU-accelerated Spark:</strong> Using NVIDIA RAPIDS Accelerator for Spark to offload SQL operations, joins, and sorts to the GPU — can speed up Spark jobs by 2-5x for certain workloads</li>
+          <li><strong>Data transformation at scale:</strong> Complex UDFs that involve numerical computation can benefit from GPU parallelism</li>
+        </ul>
+
+        <pre><code class="language-bash"># Launch a GPU instance for data processing
+aws ec2 run-instances \
+  --image-id ami-0abcdef1234567890 \
+  --instance-type p3.2xlarge \
+  --key-name my-ec2-key \
+  --security-group-ids sg-0abc1234 \
+  --count 1
+
+# p3.2xlarge: 1 NVIDIA V100 GPU, 8 vCPUs, 61 GB RAM
+# Cost: ~$3.82/hour On-Demand</code></pre>
+
+        <div class="callout warning">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Warning</div>
+          <p>GPU instances are expensive — a p3.2xlarge costs ~$3.82/hour vs. $0.252/hour for an r5.xlarge. Only use GPUs when you have a clear, measured performance benefit. For most ETL workloads (filtering, joining, aggregating structured data), CPUs with enough memory are sufficient and far more cost-effective.</p>
+        </div>
+
+        <h2>Compute Optimization Patterns for Data Engineering</h2>
+
+        <h3>Partitioning Data to Maximize Parallelism</h3>
+
+        <p>Spark processes data in partitions. If your data has 10 partitions but you have 100 executors, 90 executors sit idle. The key is to ensure your data has enough partitions to keep all your compute busy.</p>
+
+        <pre><code class="language-python"># Target: 2-4 partitions per executor core
+# If you have 10 nodes with 4 cores each = 40 cores total
+# Target: 80-160 partitions for optimal parallelism
+
+from pyspark.sql import SparkSession
+
+spark = SparkSession.builder \
+    .appName("Optimized-Job") \
+    .config("spark.sql.shuffle.partitions", "120") \
+    .config("spark.default.parallelism", "120") \
+    .getOrCreate()
+
+# Read partitioned data — each partition becomes a task
+df = spark.read.parquet("s3://my-bucket/data/sales/")
+
+# Check the number of partitions
+print(f"Number of partitions: {df.rdd.getNumPartitions()}")
+
+# Repartition if too few (increases parallelism)
+df = df.repartition(120)
+
+# Coalesce if too many (reduces overhead for small output)
+df_small = df.filter(df.amount > 1000).coalesce(10)
+df_small.write.parquet("s3://my-bucket/output/high_value/")</code></pre>
+
+        <h3>Memory-to-Core Ratios</h3>
+
+        <p>Different workloads need different ratios of memory to CPU. Here are guidelines:</p>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Workload Type</th><th>RAM:vCPU Ratio</th><th>Instance Family</th><th>Example</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Filtering, simple transforms</td><td>2:1</td><td>C-family</td><td>c5.4xlarge (16 vCPU, 32 GB)</td></tr>
+              <tr><td>Joins, aggregations</td><td>4:1 to 8:1</td><td>R-family</td><td>r5.4xlarge (16 vCPU, 128 GB)</td></tr>
+              <tr><td>Large shuffles, wide joins</td><td>8:1+</td><td>R-family (large)</td><td>r5.8xlarge (32 vCPU, 256 GB)</td></tr>
+              <tr><td>HDFS-heavy workloads</td><td>4:1 + NVMe</td><td>I-family</td><td>i3.4xlarge (16 vCPU, 52 GB, NVMe)</td></tr>
+              <tr><td>ML training</td><td>Varies + GPU</td><td>P-family</td><td>p3.2xlarge (8 vCPU, 61 GB, 1 GPU)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>HPC for Data: Parallel Cluster</h2>
+
+        <p>For workloads that need tightly-coupled parallel processing — like large-scale simulations, genomic analysis, or financial risk calculations — AWS offers <span class="term-ref">AWS ParallelCluster</span>.</p>
+
+        <div class="term-def" data-term="aws-parallelcluster">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">AWS ParallelCluster</div>
+            <p class="term-def-desc">An AWS-supported open-source cluster management tool for deploying and managing HPC (High Performance Computing) clusters on AWS. It supports MPI (Message Passing Interface) workloads, Slurm scheduling, and high-performance networking like EFA (Elastic Fabric Adapter) for tightly-coupled parallel computing.</p>
+          </div>
+        </div>
+
+        <p>Most data engineers will never need ParallelCluster — EMR and Spark handle the common data processing patterns. But if your workload involves iterative algorithms where nodes communicate at every step (not just map and reduce), ParallelCluster with <span class="term-ref">MPI</span> may be necessary.</p>
+
+        <div class="term-def" data-term="mpi">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">MPI (Message Passing Interface)</div>
+            <p class="term-def-desc">A standardized protocol for parallel computing where processes on different nodes exchange messages to coordinate computation. Unlike Spark's map-reduce model (which assumes independent partitions), MPI workloads have frequent inter-node communication and require very low-latency networking.</p>
+          </div>
+        </div>
+
+        <h2>EMR Studio and Managed Notebooks</h2>
+
+        <p><span class="term-ref">EMR Studio</span> is AWS's managed IDE for data scientists and engineers. It provides a Jupyter-like notebook interface that connects to your EMR clusters.</p>
+
+        <div class="term-def" data-term="emr-studio">
+          <div class="term-def-icon">D</div>
+          <div class="term-def-body">
+            <div class="term-def-term">EMR Studio</div>
+            <p class="term-def-desc">A managed development environment from AWS that provides Jupyter notebooks connected to EMR clusters. It supports PySpark, Spark SQL, and Spark R kernels, integrates with Git for version control, and allows you to run notebooks interactively or schedule them as EMR Steps.</p>
+          </div>
+        </div>
+
+        <h3>Key Features of EMR Studio</h3>
+        <ul>
+          <li><strong>Managed Jupyter notebooks:</strong> No need to install or manage Jupyter yourself</li>
+          <li><strong>Attach to running clusters:</strong> Connect a notebook to any running EMR cluster, including EMR on EKS</li>
+          <li><strong>Schedule as EMR Steps:</strong> Convert a notebook into a parameterized, scheduled job</li>
+          <li><strong>Git integration:</strong> Push and pull notebooks from GitHub, GitLab, or CodeCommit</li>
+          <li><strong>IAM-based access control:</strong> Control who can create, view, and run notebooks</li>
+        </ul>
+
+        <pre><code class="language-bash"># Create an EMR Studio
+aws emr create-studio \
+  --name "Data-Engineering-Studio" \
+  --auth-mode IAM \
+  --vpc-id vpc-0abc1234 \
+  --subnet-ids subnet-0abc1234 subnet-0def5678 \
+  --service-role EMRStudioServiceRole \
+  --user-role EMRStudioUserRole
+
+# Create a Studio session (notebook) connected to a cluster
+aws emr create-studio-session-mapping \
+  --studio-id s-ABC123DEF456 \
+  --identity-type USER \
+  --identity-name data-engineer@company.com \
+  --emr-cluster-id j-2ABC123DEF456</code></pre>
+
+        <h2>Cost Modeling: Estimating Before You Build</h2>
+
+        <p>One of the biggest mistakes data engineers make is building a pipeline first and checking the bill later. You should estimate compute costs <em>before</em> writing a single line of code.</p>
+
+        <h3>Cost Modeling Framework</h3>
+
+        <div class="decision-framework">
+          <div class="decision-framework-title">Compute Cost Estimation for a Daily ETL Pipeline</div>
+          <p><strong>Inputs:</strong></p>
+          <ul>
+            <li>Data volume: 500 GB per day</li>
+            <li>Processing time estimate: 45 minutes</li>
+            <li>Frequency: Daily (365 days/year)</li>
+            <li>Instance type: r5.4xlarge ($1.008/hour On-Demand)</li>
+            <li>Cluster size: 1 master (m5.xlarge) + 5 core nodes</li>
+          </ul>
+          <p><strong>Calculation:</strong></p>
+          <pre><code class="language-python"># Cost model for daily ETL pipeline
+master_hourly = 0.192  # m5.xlarge On-Demand
+core_hourly = 1.008    # r5.4xlarge On-Demand
+core_nodes = 5
+processing_hours_per_day = 0.75  # 45 minutes
+
+# If using a transient cluster (spin up, run, terminate)
+daily_cost = (master_hourly + (core_hourly * core_nodes)) * processing_hours_per_day
+monthly_cost = daily_cost * 30
+annual_cost = daily_cost * 365
+
+print(f"Daily cost (transient): ${daily_cost:.2f}")
+print(f"Monthly cost (transient): ${monthly_cost:.2f}")
+print(f"Annual cost (transient): ${annual_cost:.2f}")
+
+# With Spot for core nodes (72% savings)
+spot_core_hourly = core_hourly * 0.28
+daily_spot = (master_hourly + (spot_core_hourly * core_nodes)) * processing_hours_per_day
+monthly_spot = daily_spot * 30
+
+print(f"\nDaily cost (Spot cores): ${daily_spot:.2f}")
+print(f"Monthly cost (Spot cores): ${monthly_spot:.2f}")
+print(f"Monthly savings: ${monthly_cost - monthly_spot:.2f}")
+
+# If using a long-running cluster (24/7)
+daily_long_running = (master_hourly + (core_hourly * core_nodes)) * 24
+monthly_long_running = daily_long_running * 30
+
+print(f"\nDaily cost (long-running): ${daily_long_running:.2f}")
+print(f"Monthly cost (long-running): ${monthly_long_running:.2f}")</code></pre>
+          <p><strong>Results:</strong></p>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Pattern</th><th>Daily</th><th>Monthly</th><th>Annual</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Transient (On-Demand)</td><td>$3.96</td><td>$118.80</td><td>$1,445</td></tr>
+                <tr><td>Transient (Spot cores)</td><td>$1.22</td><td>$36.60</td><td>$445</td></tr>
+                <tr><td>Long-running (On-Demand)</td><td>$126.72</td><td>$3,801.60</td><td>$46,253</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="callout danger">
+          <div class="callout-title"><span class="callout-key">&#9888;</span> Danger</div>
+          <p>A long-running cluster costs <strong>32x more</strong> than a transient one for the same 45-minute daily job. Always use transient clusters for batch workloads unless you have a compelling reason (sub-minute latency requirements, frequent ad-hoc queries). This is the single biggest cost optimization you can make as a data engineer on AWS.</p>
+        </div>
+
+        <h2>Choosing Between EC2, EMR, EMR on EKS, and EMR Serverless</h2>
+
+        <p>This is one of the most common decisions you will face as a data engineer on AWS. Here is a decision framework:</p>
+
+        <div class="decision-framework">
+          <div class="decision-framework-title">Compute Service Decision Framework</div>
+          <div class="arch-diagram">
+            <pre>
+  START: I need to run data processing on AWS
+    |
+    +-- Do I need Spark/Hadoop?
+    |     |
+    |     +-- YES
+    |     |     |
+    |     |     +-- Do I already use Kubernetes?
+    |     |     |     |
+    |     |     |     +-- YES → EMR on EKS
+    |     |     |     +-- NO
+    |     |     |           |
+    |     |     |           +-- Do I want zero infrastructure management?
+    |     |     |           |     |
+    |     |     |           |     +-- YES → EMR Serverless
+    |     |     |           |     +-- NO → Traditional EMR
+    |     |     |           |
+    |     |     |           +-- Is my workload &lt; 1 hour, scheduled?
+    |     |     |                 |
+    |     |     |                 +-- YES → EMR (transient cluster)
+    |     |     |                 +-- NO → EMR (long-running cluster)
+    |     |
+    |     +-- NO (I need a generic server)
+    |           |
+    |           +-- Do I need auto-scaling?
+    |                 |
+    |                 +-- YES → EC2 + Auto-Scaling Group
+    |                 +-- NO → EC2 (single instance)
+            </pre>
+          </div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr><th>Service</th><th>Use When</th><th>Avoid When</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>EC2</td><td>Custom daemons, long-running services, databases, Airflow</td><td>You need Spark — use EMR instead</td></tr>
+                <tr><td>EMR</td><td>Spark/Hadoop workloads, need HDFS, complex multi-app clusters</td><td>Simple one-off script — EMR Serverless is cheaper</td></tr>
+                <tr><td>EMR on EKS</td><td>Already using Kubernetes, need multi-tenant sharing</td><td>No Kubernetes experience, simple Spark jobs</td></tr>
+                <tr><td>EMR Serverless</td><td>Simple Spark/Hive jobs, zero infra management, cost-sensitive</td><td>Need HDFS, custom OS config, very large clusters</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div><!-- end advanced -->
+
+      <!-- ═══════════════════════════════════════════════ RESOURCES ═══════════════════════════════════════════════ -->
+      <div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">When should a data engineer use EC2 directly versus Amazon EMR?</p>
+<p class="qa-answer">Use EC2 directly when you need a generic server for custom software that is not part of the Spark/Hadoop ecosystem: running an Airflow scheduler, hosting a PostgreSQL database, running a custom web service, or installing specialized software like a particular version of Python with specific system libraries. EC2 gives you full OS-level control but requires you to install everything manually, manage security patches, configure networking, and handle failures yourself. Use EMR when you need to run Spark, Hadoop, Hive, Presto, or Flink workloads. EMR handles the entire cluster lifecycle: it provisions multiple EC2 instances, installs and configures big data software, sets up YARN, configures the S3 connector (EMRFS), and provides built-in monitoring via Ganglia and CloudWatch. With EMR, you submit a PySpark job in one API call instead of manually launching instances, SSH-ing into each one, installing Java and Spark, configuring YARN XML files, and debugging cluster connectivity issues. EMR adds a small markup over raw EC2 pricing (roughly 27%), but saves enormous engineering time. A rule of thumb: if you are running PySpark, Hive, or Presto, always use EMR. If you are running anything else, use EC2.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do you choose the right EC2 instance type for a data engineering workload?</p>
+<p class="qa-answer">Choose based on the workload's primary bottleneck. The R-family (memory-optimized, 1:8 vCPU-to-RAM ratio) is the default for Spark executors because Spark is memory-hungry: it loads data into RAM for processing, and undersized memory causes expensive disk spills. Start with r5.xlarge (4 vCPU, 32 GB RAM) for core and task nodes. The M-family (general-purpose, 1:4 ratio) is suitable for master nodes and lightweight services like Airflow schedulers because they do not process data directly but need balanced resources for coordination. The C-family (compute-optimized, 1:2 ratio) works for CPU-heavy transformations like compression, encoding, or compute-intensive UDFs. The I-family (storage-optimized) provides direct-attached NVMe SSDs for workloads requiring high local disk throughput, like HDFS-intensive EMR clusters or NoSQL databases. For instance sizing, use the naming convention: r5.xlarge means memory-optimized family (r), 5th generation, extra-large size. Each size step doubles resources: xlarge has 4 vCPU, 2xlarge has 8, 4xlarge has 16, 8xlarge has 32. Start with the smallest instance that meets your workload, then monitor CloudWatch metrics (CPUUtilization should target 60-80% at peak; MemoryUtilization should not exceed 85%) and scale up or out as needed. It is almost always cheaper to scale out (more instances) than scale up (larger instances) for distributed workloads because smaller instances provide better parallelism.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do Spot Instances work with EMR and what are the best practices?</p>
+<p class="qa-answer">Spot Instances let you bid for unused EC2 capacity at up to 90% off On-Demand prices. AWS can terminate a Spot Instance with 2-minute warning if capacity demand increases. On EMR, the critical rule is: never use Spot for master nodes (the entire cluster dies if the master is lost) and never use Spot for core nodes (they store HDFS data, and losing a core node can corrupt your data). Use Spot only for task nodes, which run Spark executors but do not store persistent HDFS data. If a Spot task node is reclaimed, Spark simply reruns the affected tasks on remaining nodes with slightly degraded performance. To maximize Spot availability, use Instance Fleets instead of Uniform Instance Groups. With Instance Fleets, you specify multiple instance types per node group (e.g., r5.xlarge, r5a.xlarge, r5d.xlarge), and EMR automatically provisions whichever type is cheapest and available. If one type becomes too expensive or unavailable, EMR tries the next. This dramatically reduces the risk of Spot interruptions. A cost-effective pattern is: 1 On-Demand master node (m5.xlarge), 2-3 On-Demand core nodes (r5.xlarge) for HDFS stability, and 5-20 Spot task nodes (r5.xlarge or r5.2xlarge via Instance Fleets) for the bulk of Spark processing. This gives you 70-90% savings on compute while maintaining cluster reliability.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is EMR Managed Scaling and how does it differ from EC2 Auto-Scaling Groups?</p>
+<p class="qa-answer">EMR Managed Scaling is AWS's built-in auto-scaling feature for EMR clusters. You specify minimum and maximum node counts, and EMR automatically adds or removes core and task nodes based on YARN metrics and Spark workload patterns. It is purpose-built for Spark/Hadoop workloads and understands YARN memory availability, pending applications, and HDFS utilization. Configure it with the <code>--managed-scaling-policy</code> parameter, setting <code>MinimumCapacityUnits</code> and <code>MaximumCapacityUnits</code>. EC2 Auto-Scaling Groups are a generic EC2 feature that scales instances based on CloudWatch metrics like CPUUtilization. They do not understand YARN, Spark, or HDFS. Use Auto-Scaling Groups for standalone EC2 fleets (like an Airflow worker pool or a custom processing fleet), but use EMR Managed Scaling for EMR clusters. The two should not be mixed: do not put EMR nodes in an Auto-Scaling Group because EMR needs to control cluster membership itself. EMR Managed Scaling responds to workload changes within 5-10 minutes and can scale both core and task nodes. A best practice is to set <code>MaximumOnDemandCapacityUnits</code> to 2 (your core nodes, always available) and allow the remaining capacity to be Spot task nodes that scale based on workload, giving you both reliability and cost optimization.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is right-sizing and how do you determine the correct instance size for your workload?</p>
+<p class="qa-answer">Right-sizing means matching instance type and count to your actual workload requirements, avoiding both over-provisioning (wasting money on unused capacity) and under-provisioning (causing slow jobs or OOM crashes). The process has three steps. First, estimate your data size and workload characteristics. For a Spark job processing 500 GB, a rough rule of thumb is one executor per 3 GB of data, so you need roughly 167 executors. With 5 executors per r5.xlarge core node (each executor gets 5 cores and about 20 GB RAM after YARN overhead), you need about 34 core instances. Second, run the job and monitor CloudWatch metrics. If CPUUtilization averages below 40%, your instances are too large; downgrade from r5.2xlarge to r5.xlarge or reduce the node count. If memory usage exceeds 85% or you see "Container killed by YARN for exceeding memory limits" in logs, you need more memory; move from r5.xlarge to r5.2xlarge. If the job finishes in 5 minutes on 20 nodes but would be acceptable in 10 minutes on 10 nodes, halve the cluster for 50% cost savings. Third, use transient clusters so you pay only while the job runs. A 45-minute daily job on a 6-node cluster costs $3.96/day as a transient cluster but $126.72/day as a long-running cluster. Always right-size with transient clusters because you eliminate idle costs entirely.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is the EMR cluster architecture and what are the roles of master, core, and task nodes?</p>
+<p class="qa-answer">An EMR cluster has three node types, each with distinct roles. The master node (always 1 instance) manages the cluster: it runs the YARN ResourceManager (which allocates CPU and memory to applications), the HDFS NameNode (which tracks where data blocks are stored), and the Spark ApplicationMaster (which coordinates Spark job execution). If the master node fails, the entire cluster fails, so always run it on On-Demand instances, never Spot. Core nodes (1 to many) are the workhorses that both run tasks AND store HDFS data. They run the YARN NodeManager (executes Spark tasks), the HDFS DataNode (stores data blocks), and Spark executors. Core nodes are essential for HDFS integrity; losing one can corrupt data if replication is insufficient, so use On-Demand for core nodes. Task nodes (0 to many) run only Spark tasks and YARN NodeManagers but do not store HDFS data. They are optional and exist purely to add processing capacity. Because they hold no persistent data, they can safely use Spot Instances and be added or removed without data loss. In a typical production cluster: 1 On-Demand m5.xlarge master, 2-3 On-Demand r5.xlarge core nodes for HDFS and baseline processing, and 0-20 Spot r5.xlarge task nodes that scale based on workload. For workloads that use S3 exclusively (no HDFS), you can minimize core nodes and rely heavily on task nodes for cost efficiency.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">When should you use transient versus long-running EMR clusters?</p>
+<p class="qa-answer">Use transient clusters for scheduled batch workloads. A transient cluster spins up, runs one or more steps (jobs), and auto-terminates when all steps complete. You pay only for the minutes the cluster runs. This is ideal for nightly ETL jobs, weekly report generation, or any workload with a defined start and end. The downside is 5-15 minutes of startup time before the first job can run. Use long-running clusters when you need low-latency job submission: for continuous data ingestion pipelines that run every 10-15 minutes, for ad-hoc query workloads where analysts submit queries throughout the day, or when the 5-15 minute startup delay is unacceptable. The downside is paying for the cluster 24/7, even when idle. A concrete cost comparison: a 6-node cluster running a 45-minute daily ETL job costs $3.96/day as a transient cluster but $126.72/day as a long-running cluster, a 32x difference. For most data engineering workloads, transient clusters are the right choice. If you need low-latency submission, consider EMR Serverless instead of a long-running cluster; it has near-zero startup time after warm-up and zero idle cost. A hybrid pattern is: one small long-running cluster for frequent lightweight jobs (with step concurrency), plus transient clusters for heavy batch processing.</p>
+</div>
+
+</div>
+
+      <div class="resources-section">
+        <h2>Top 10 Resources</h2>
+        <div class="resources-grid">
+          <a href="https://docs.aws.amazon.com/ec2/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">1</div>
+            <div class="resource-card-title">AWS EC2 Documentation</div>
+            <div class="resource-card-desc">Official documentation for Amazon EC2 including instance types, pricing, and best practices.</div>
+          </a>
+          <a href="https://docs.aws.amazon.com/emr/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">2</div>
+            <div class="resource-card-title">AWS EMR Documentation</div>
+            <div class="resource-card-desc">Complete reference for Amazon EMR, covering cluster management, Spark, Hadoop, and more.</div>
+          </a>
+          <a href="https://aws.amazon.com/ec2/instance-types/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">3</div>
+            <div class="resource-card-title">EC2 Instance Types</div>
+            <div class="resource-card-desc">Comprehensive catalog of all EC2 instance types with specs, pricing, and use case guidance.</div>
+          </a>
+          <a href="https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-best-practices.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">4</div>
+            <div class="resource-card-title">EMR Best Practices</div>
+            <div class="resource-card-desc">AWS recommended best practices for EMR cluster configuration, security, and performance.</div>
+          </a>
+          <a href="https://aws.amazon.com/ec2/spot/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">5</div>
+            <div class="resource-card-title">AWS Spot Instances</div>
+            <div class="resource-card-desc">Learn how Spot Instances work, pricing models, and strategies for using them effectively.</div>
+          </a>
+          <a href="https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-managed-scaling.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">6</div>
+            <div class="resource-card-title">EMR Managed Scaling</div>
+            <div class="resource-card-desc">How to configure and use EMR's built-in auto-scaling for cluster nodes.</div>
+          </a>
+          <a href="https://docs.aws.amazon.com/emr/latest/EMR-on-EKS-DevelopmentGuide/emr-eks.html" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">7</div>
+            <div class="resource-card-title">EMR on EKS</div>
+            <div class="resource-card-desc">Guide to running Spark on Kubernetes with EMR on EKS, including setup and job submission.</div>
+          </a>
+          <a href="https://aws.amazon.com/emr/features/emr-serverless/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">8</div>
+            <div class="resource-card-title">EMR Serverless</div>
+            <div class="resource-card-desc">Overview of serverless Spark and Hive on AWS with pricing and getting started guide.</div>
+          </a>
+          <a href="https://aws.amazon.com/blogs/compute/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">9</div>
+            <div class="resource-card-title">AWS Compute Blog</div>
+            <div class="resource-card-desc">AWS blog covering compute service updates, patterns, tutorials, and architecture deep dives.</div>
+          </a>
+          <a href="https://docs.aws.amazon.com/autoscaling/ec2/userguide/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">10</div>
+            <div class="resource-card-title">EC2 Auto Scaling Documentation</div>
+            <div class="resource-card-desc">Complete guide to Auto Scaling Groups, scaling policies, and best practices for EC2.</div>
+          </a>
+        </div>
+      </div>
+
+      <!-- ═══════════════════════════════════════════════ NAVIGATION ═══════════════════════════════════════════════ -->
+      <nav class="chapter-nav">
+        <a href="ch02-cloud-storage.html" class="chapter-nav-prev">
+          <span class="chapter-nav-direction">&larr; Previous</span>
+          <span class="chapter-nav-title">AWS Storage — S3 &amp; Data Formats</span>
+        </a>
+        <a href="ch04-pyspark-cloud.html" class="chapter-nav-next">
+          <span class="chapter-nav-direction">Next &rarr;</span>
+          <span class="chapter-nav-title">PySpark on AWS</span>
+        </a>
+      </nav>
+
+    </div>
+  </main>
+
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="ch02-cloud-storage.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="ch04-pyspark-cloud.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+  <script src="../js/navigation.js"></script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cloud Data Engineering with AWS</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+  <button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+  <div class="sidebar-overlay"></div>
+
+  <nav class="sidebar">
+    <div class="sidebar-header">
+      <a href="index.html" class="sidebar-logo">
+        <div class="sidebar-logo-icon">DE</div>
+        <div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div>
+      </a>
+    </div>
+    <div class="sidebar-nav">
+      <div class="sidebar-section-label">Course</div>
+      <a href="index.html" class="sidebar-link active"><span class="sidebar-link-number">i</span>Overview</a>
+      <div class="sidebar-section-label">Chapters</div>
+      <a href="chapters/ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+      <a href="chapters/ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage</a>
+      <a href="chapters/ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute Services</a>
+      <a href="chapters/ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+      <a href="chapters/ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes & Lakehouse</a>
+      <a href="chapters/ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking & Security</a>
+      <a href="chapters/ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+      <a href="chapters/ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless Services</a>
+      <a href="chapters/ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+      <a href="chapters/ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects & Decisions</a>
+    </div>
+    <div class="sidebar-progress">
+      <div class="sidebar-progress-label">Course progress</div>
+      <div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 0%"></div></div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="content-wrapper">
+
+      <div class="hero">
+        <div class="hero-icon">DE</div>
+        <h1>Cloud Data Engineering<br>with AWS</h1>
+        <p class="chapter-subtitle">
+          A comprehensive course for data engineers who know PySpark, Dremio, SQL, and Python
+          but need to understand how it all works in the cloud. From zero AWS knowledge to
+          building production-grade cloud data pipelines and thriving in senior data engineer roles.
+        </p>
+        <div class="hero-stats">
+          <div class="hero-stat">
+            <div class="hero-stat-number">10</div>
+            <div class="hero-stat-label">Chapters</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-number">3</div>
+            <div class="hero-stat-label">Difficulty Levels</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-number">2</div>
+            <div class="hero-stat-label">Projects</div>
+          </div>
+          <div class="hero-stat">
+            <div class="hero-stat-number">100+</div>
+            <div class="hero-stat-label">Resources</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="problem-statement">
+        <h2>Who This Is For</h2>
+        <p>
+          You are a skilled data engineer. You write PySpark jobs, build SQL transformations in Dremio,
+          and craft Python ETL scripts. You understand data — how to model it, transform it, and
+          make it useful. But when someone says "deploy that to AWS" or "read from S3"
+          or "set up an EMR cluster," you hit a wall. The cloud feels like a foreign language:
+          regions, availability zones, IAM roles, VPCs, security groups, object storage, compute
+          instances — what do these even mean? How does a PySpark job that runs locally suddenly
+          read from an S3 bucket? How do you create that bucket? How do you secure it? How do you
+          spin up a cluster without overspending?
+        </p>
+        <p>
+          This course bridges that gap. It takes your existing data engineering knowledge and extends
+          it into the cloud, explaining every term, every concept, and every decision along the way.
+          It is designed to prepare you not just for interviews but to thrive in a senior data
+          engineer role — knowing what to do in which situation, and why.
+        </p>
+      </div>
+
+      <h2>Course Chapters</h2>
+      <div class="chapter-cards">
+
+        <a href="chapters/ch01-cloud-fundamentals.html" class="chapter-card">
+          <div class="chapter-card-number">1</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Cloud Fundamentals for Data Engineers</div>
+            <div class="chapter-card-desc">What is the cloud, why it matters, AWS core concepts, accounts, billing, and the mental model shift from local to cloud.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch02-cloud-storage.html" class="chapter-card">
+          <div class="chapter-card-number">2</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">AWS Storage — S3 and Data Formats</div>
+            <div class="chapter-card-desc">Object storage, S3 buckets, storage classes, data formats (Parquet/Avro/ORC), partitioning, lifecycle policies.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch03-compute-services.html" class="chapter-card">
+          <div class="chapter-card-number">3</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Compute Services — EC2, EMR and Auto-Scaling</div>
+            <div class="chapter-card-desc">Virtual machines, instance types, EMR clusters, auto-scaling, spot instances, and right-sizing for data workloads.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch04-pyspark-cloud.html" class="chapter-card">
+          <div class="chapter-card-number">4</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">PySpark on AWS — EMR, Configuration and Optimization</div>
+            <div class="chapter-card-desc">Setting up PySpark on EMR, reading/writing S3 data, Spark tuning, dynamic allocation, shuffle optimization, cost management.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch05-data-lakes-lakehouse.html" class="chapter-card">
+          <div class="chapter-card-number">5</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Data Lakes, Data Warehouses, Lakehouse and Dremio</div>
+            <div class="chapter-card-desc">Data warehouse vs data lake, Delta Lake/Iceberg/Hudi, medallion architecture, Dremio on AWS, query acceleration.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch06-networking-security.html" class="chapter-card">
+          <div class="chapter-card-number">6</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Networking, VPC and Security in AWS</div>
+            <div class="chapter-card-desc">VPCs, subnets, security groups, IAM roles and policies, encryption, private endpoints, compliance.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch07-pipeline-orchestration.html" class="chapter-card">
+          <div class="chapter-card-number">7</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Data Pipeline Orchestration on AWS</div>
+            <div class="chapter-card-desc">Airflow on MWAA, Step Functions, EventBridge, DAG design, idempotency, monitoring, CI/CD for pipelines.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch08-serverless-managed.html" class="chapter-card">
+          <div class="chapter-card-number">8</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Serverless and Managed Data Services</div>
+            <div class="chapter-card-desc">Athena, Glue, Redshift Serverless, Lambda, Kinesis, Lake Formation, when to go serverless.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch09-infrastructure-as-code.html" class="chapter-card">
+          <div class="chapter-card-number">9</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Infrastructure as Code for Data Engineers</div>
+            <div class="chapter-card-desc">Terraform, CloudFormation, modules, state management, CI/CD for infrastructure, policy as code.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+        <a href="chapters/ch10-projects.html" class="chapter-card">
+          <div class="chapter-card-number">10</div>
+          <div class="chapter-card-content">
+            <div class="chapter-card-title">Hands-On Projects and Decision Frameworks</div>
+            <div class="chapter-card-desc">Two complete projects with decision-making guidance and a masterclass on the decisions senior DEs face daily.</div>
+          </div>
+          <div class="chapter-card-arrow">&rarr;</div>
+        </a>
+
+      </div>
+
+      <div class="resources-section">
+        <h2>Getting Started Resources</h2>
+        <div class="resources-grid">
+          <a href="https://aws.amazon.com/what-is-cloud-computing/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">1</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">What Is Cloud Computing?</div>
+              <div class="resource-card-source">aws.amazon.com</div>
+            </div>
+          </a>
+          <a href="https://aws.amazon.com/getting-started/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">2</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Getting Started Guide</div>
+              <div class="resource-card-source">aws.amazon.com</div>
+            </div>
+          </a>
+          <a href="https://explore.skillbuilder.aws/learn" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">3</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Skill Builder — Free Training</div>
+              <div class="resource-card-source">skillbuilder.aws</div>
+            </div>
+          </a>
+          <a href="https://docs.aws.amazon.com/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">4</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Documentation</div>
+              <div class="resource-card-source">docs.aws.amazon.com</div>
+            </div>
+          </a>
+          <a href="https://aws.amazon.com/free/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">5</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Free Tier</div>
+              <div class="resource-card-source">aws.amazon.com</div>
+            </div>
+          </a>
+          <a href="https://aws.amazon.com/architecture/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">6</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Architecture Center</div>
+              <div class="resource-card-source">aws.amazon.com</div>
+            </div>
+          </a>
+          <a href="https://aws.amazon.com/blogs/big-data/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">7</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Big Data Blog</div>
+              <div class="resource-card-source">aws.amazon.com/blogs</div>
+            </div>
+          </a>
+          <a href="https://wellarchitected.aws.amazon.com/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">8</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Well-Architected Framework</div>
+              <div class="resource-card-source">wellarchitected.aws.amazon.com</div>
+            </div>
+          </a>
+          <a href="https://github.com/awslabs" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">9</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Labs on GitHub</div>
+              <div class="resource-card-source">github.com/awslabs</div>
+            </div>
+          </a>
+          <a href="https://www.aws.training/" class="resource-card" target="_blank" rel="noopener">
+            <div class="resource-card-number">10</div>
+            <div class="resource-card-content">
+              <div class="resource-card-title">AWS Training and Certifications</div>
+              <div class="resource-card-source">aws.training</div>
+            </div>
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <button class="mobile-nav-btn disabled">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </button>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="chapters/ch01-cloud-fundamentals.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+  <script src="js/navigation.js"></script>
+</body>
+</html>

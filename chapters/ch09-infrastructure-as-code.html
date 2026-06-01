@@ -1,0 +1,2259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Infrastructure as Code for Data Engineers — Cloud Data Engineering with AWS</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+<button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+<div class="sidebar-overlay"></div>
+<nav class="sidebar">
+  <div class="sidebar-header"><a href="../index.html" class="sidebar-logo"><div class="sidebar-logo-icon">DE</div><div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div></a></div>
+  <div class="sidebar-nav">
+    <div class="sidebar-section-label">Course</div>
+    <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+    <div class="sidebar-section-label">Chapters</div>
+    <a href="ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+    <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 &amp; Data Formats</a>
+    <a href="ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute — EC2, EMR &amp; Scaling</a>
+    <a href="ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+    <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse &amp; Dremio</a>
+    <a href="ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking, VPC &amp; Security</a>
+    <a href="ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+    <a href="ch08-serverless-managed.html" class="sidebar-link"><span class="sidebar-link-number">8</span>Serverless &amp; Managed Services</a>
+    <a href="ch09-infrastructure-as-code.html" class="sidebar-link active"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+    <a href="ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects &amp; Decision Frameworks</a>
+  </div>
+  <div class="sidebar-progress"><div class="sidebar-progress-label">Course progress</div><div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 90%"></div></div></div>
+</nav>
+<main class="main-content">
+<div class="content-wrapper">
+
+<div class="chapter-number">Chapter 9</div>
+<h1>Infrastructure as Code for Data Engineers</h1>
+
+<p class="chapter-intro">Every S3 bucket you create, every EMR cluster you launch, every IAM role you attach -- someone had to make those resources exist. In the early days of cloud, that someone was you, clicking through the AWS Management Console for hours. Infrastructure as Code changes everything: you write a file, you run a command, and your entire data platform appears. This chapter teaches you how to declare your infrastructure, manage it through code, and operate it with the same rigor you bring to your data pipelines.</p>
+
+<section class="difficulty-beginner">
+<h2>Beginner: Foundations of Infrastructure as Code</h2>
+
+<h3>What Is Infrastructure as Code?</h3>
+
+<p>Imagine you are building a house. You could hire workers and tell each one exactly what to do, step by step: "Pour the foundation here, then put up walls there, then install the roof." That works, but if you need to build the same house in another city, you have to repeat every instruction from memory. If a wall cracks, you have to remember how it was originally built. Now imagine instead that you write a detailed blueprint -- a precise, version-controlled document -- and hand it to a construction robot that builds the house identically every time. If the house drifts from the blueprint, the robot fixes it. If you need a second house, you give the robot the same blueprint. That blueprint is <span class="term-ref">Infrastructure as Code</span>.</p>
+
+<div class="term-def" data-term="infrastructure-as-code">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Infrastructure as Code (IaC)</div>
+    <p class="term-def-desc">The practice of defining and managing cloud infrastructure -- servers, networks, databases, permissions, and all the resources that make up your environment -- through machine-readable configuration files rather than manual clicks or commands. These files are version-controlled, reviewed, tested, and applied automatically, ensuring that infrastructure is reproducible, auditable, and consistent across environments.</p>
+  </div>
+</div>
+
+<p>Infrastructure as Code is not optional for a professional data engineering team. It is the difference between a team that can rebuild its entire platform after a disaster in thirty minutes and a team that spends three weeks trying to remember which boxes they checked in the console. Let us understand the core concepts that make IaC work.</p>
+
+<h3>Core IaC Concepts</h3>
+
+<p>The first concept is the distinction between <span class="term-ref">declarative</span> and <span class="term-ref">imperative</span> approaches. In a declarative system, you describe <em>what</em> you want: "I want an S3 bucket named my-data-lake with versioning enabled." You do not specify how to create it. The tool figures out the steps. In an imperative system, you describe <em>how</em> to get there: "First call the CreateBucket API with this name, then call the PutBucketVersioning API with that setting." Most modern IaC tools are declarative because it is far easier to reason about desired state than about the sequence of operations needed to reach it.</p>
+
+<div class="term-def" data-term="declarative">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Declarative</div>
+    <p class="term-def-desc">An approach where you specify the desired end state of your infrastructure, and the tool determines how to reach that state. You say "I want three EC2 instances" rather than "create an instance, then create another, then create another." If one instance is deleted, the declarative tool notices the gap and recreates it automatically.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="imperative">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Imperative</div>
+    <p class="term-def-desc">An approach where you specify the exact sequence of commands or operations to create and configure infrastructure. You write scripts that say "do this, then do that." If something goes wrong halfway through, you must handle rollback yourself. Imperative IaC is more flexible but harder to maintain and reproduce consistently.</p>
+  </div>
+</div>
+
+<p>The second concept is <span class="term-ref">idempotent</span> operations. This is a mathematical term borrowed for infrastructure, and it is crucial. An idempotent operation produces the same result whether you run it once or a hundred times. If your S3 bucket already exists with the correct settings, running your IaC tool again should do nothing -- it should not fail, it should not create a duplicate bucket, it should simply report that everything is already in the desired state. Idempotency is what makes declarative IaC safe to run repeatedly, which you will do every time you make a small change to your configuration.</p>
+
+<div class="term-def" data-term="idempotent">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Idempotent</div>
+    <p class="term-def-desc">A property of an operation where applying it multiple times produces the same result as applying it once. In IaC, this means running your configuration tool ten times in a row has the same effect as running it once: resources that already exist and match the desired state are left alone, and only differences are reconciled.</p>
+  </div>
+</div>
+
+<p>The third concept is the <span class="term-ref">state file</span>. When you declare that you want an S3 bucket, the IaC tool needs to remember that it created one. Otherwise, the next time you run it, the tool would not know whether the bucket it sees in AWS was created by your code or by someone else. The state file maps your declarations to the real-world resources they created. It is the source of truth for your infrastructure.</p>
+
+<div class="term-def" data-term="state-file">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">State File</div>
+    <p class="term-def-desc">A file (often JSON) that an IaC tool maintains to track the mapping between your configuration declarations and the actual cloud resources that were created. The state file records resource IDs, attributes, and dependencies. Without it, the tool cannot determine what changes to make on subsequent runs. Losing the state file is a critical incident -- you must reconstruct it or import existing resources manually.</p>
+  </div>
+</div>
+
+<p>The fourth concept is <span class="term-ref">drift</span>. Drift occurs when the actual state of your infrastructure diverges from what your code declares. This happens when someone makes a manual change through the console, or when an automated process modifies a resource outside your IaC workflow. Drift is the enemy of reproducibility, and detecting and remediating it is a core responsibility of any IaC practice.</p>
+
+<div class="term-def" data-term="drift">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Drift</div>
+    <p class="term-def-desc">A discrepancy between the infrastructure defined in your IaC configuration and the actual state of resources in the cloud. Drift can be caused by manual console changes, out-of-band API calls, or automated scripts that bypass the IaC workflow. Drift detection is the process of identifying these discrepancies, and drift remediation is the process of bringing resources back into compliance with the declared configuration.</p>
+  </div>
+</div>
+
+<h3>Why Data Engineers Need IaC</h3>
+
+<p>If you have been following this course, you have seen many AWS resources: S3 buckets for data storage, EMR clusters for PySpark processing, IAM roles for permissions, VPCs for networking, Glue catalogs for metadata, MWAA environments for orchestration. Each of these requires careful configuration. Consider what happens when you set up a data lake manually:</p>
+
+<div class="callout warning">
+<div class="callout-title"><span class="callout-key">!</span> The Manual Setup Nightmare</div>
+<p>You need 6 S3 buckets (raw, curated, analytics, plus staging and logs), 4 IAM roles (EMR service role, EMR job flow role, Glue crawler role, Airflow role), 2 Glue catalog databases, 1 EMR cluster configuration, 1 MWAA environment, and various security group rules. You click through 15 different AWS console pages, fill in hundreds of form fields, and hope you did not miss anything. Two weeks later, your colleague needs to replicate this setup in the staging account. They ask you how you did it. You try to remember. You miss three settings. The staging environment behaves differently. Debugging takes days.</p>
+</div>
+
+<p>Now consider the IaC approach:</p>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> The IaC Approach</div>
+<p>You write a Terraform configuration that declares every resource. You commit it to Git. Your colleague clones the repository, changes a few variable values (account ID, environment name), runs <code>terraform apply</code>, and gets an identical environment in twenty minutes. When you need to add a new S3 bucket, you add ten lines to the configuration, open a pull request, get it reviewed, merge it, and the CI/CD pipeline applies the change automatically. If something goes wrong, you can see exactly what changed, when, and who approved it.</p>
+</div>
+
+<p>The benefits of IaC for data engineers are concrete and significant:</p>
+
+<div class="key-concept">
+<h4>Why IaC Matters for Data Engineering</h4>
+<ul>
+<li><strong>Reproducibility:</strong> Every environment -- development, staging, production -- is built from the same code. No more "it works on my account" problems.</li>
+<li><strong>Version control:</strong> Every infrastructure change has a Git commit, a review, and a history. You can answer "who changed this IAM policy and when?" in seconds.</li>
+<li><strong>Audit trail:</strong> Compliance requirements (SOC 2, HIPAA, GDPR) demand proof that infrastructure follows policy. IaC gives you that proof in the form of code reviews and change logs.</li>
+<li><strong>Disaster recovery:</strong> If your AWS account is compromised or corrupted, you can rebuild the entire data platform from your code repository. This is not theoretical -- companies have survived account-level incidents because of IaC.</li>
+<li><strong>Speed:</strong> Creating a new environment takes minutes, not days. Onboarding a new data engineer means cloning a repo, not shadowing someone for a week while they click through consoles.</li>
+<li><strong>Consistency:</strong> The same configuration produces the same result. No more typos in bucket names, no more forgotten encryption settings, no more mismatched instance types.</li>
+</ul>
+</div>
+
+<h3>Terraform: The Industry Standard</h3>
+
+<p><span class="term-ref">Terraform</span> by HashiCorp is the most widely adopted IaC tool in the world, and for good reason. It is cloud-agnostic (it works with AWS, GCP, Azure, and hundreds of other providers), it uses a readable configuration language called HCL (HashiCorp Configuration Language), and it has an enormous ecosystem of providers, modules, and community support.</p>
+
+<div class="term-def" data-term="terraform">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Terraform</div>
+    <p class="term-def-desc">An open-source infrastructure as code tool by HashiCorp that lets you define cloud resources using HashiCorp Configuration Language (HCL), plan changes before applying them, and manage the lifecycle of infrastructure across multiple cloud providers and services. Terraform maintains a state file that maps your declarations to real resources and uses a graph-based dependency resolution system to determine the correct order of operations.</p>
+  </div>
+</div>
+
+<p>Let us learn the key Terraform concepts before writing any code.</p>
+
+<div class="term-def" data-term="provider">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Provider</div>
+    <p class="term-def-desc">A plugin for Terraform that enables it to manage resources on a specific platform. The AWS provider lets Terraform create and manage AWS resources like S3 buckets, EC2 instances, and IAM roles. Each provider defines the resource types available and the API calls needed to manage them. You configure a provider with credentials, region, and other settings.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="resource">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Resource</div>
+    <p class="term-def-desc">The fundamental building block in Terraform. A resource declares a single infrastructure object: an S3 bucket, an IAM role, a security group. Each resource has a type (e.g., aws_s3_bucket), a name (a local identifier), and a set of arguments that configure it. Terraform creates, updates, and deletes resources to match your configuration.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="data-source">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Data Source</div>
+    <p class="term-def-desc">A Terraform construct that reads existing infrastructure information without managing it. Use data sources to reference resources created outside your Terraform configuration: an existing VPC, an AMI image, the current AWS account ID. Data sources let your configuration adapt to the environment it runs in without hardcoding values.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="variable">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Variable</div>
+    <p class="term-def-desc">A parameterized input to your Terraform configuration. Variables let you make configurations reusable across environments by externalizing values like bucket names, instance counts, or environment names. Variables have types (string, number, bool, list, map), default values, and can be marked sensitive to prevent values from appearing in logs.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="output">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Output</div>
+    <p class="term-def-desc">A named value that Terraform exposes after applying a configuration. Outputs are how you share information between modules, display important results to the user (like a bucket ARN or a cluster endpoint), and pass data to other systems. Outputs are defined in your configuration and populated from resource attributes after apply.</p>
+  </div>
+</div>
+
+<h3>Your First Terraform Configuration</h3>
+
+<p>Let us write a Terraform configuration that creates an S3 bucket for your data lake and an IAM role that EMR will assume. This is a realistic starting point: you need a place to store data and a role that grants permission to read and write that data.</p>
+
+<pre><code class="language-python"># main.tf - Your first Terraform configuration
+
+# Step 1: Configure the AWS provider
+# This tells Terraform which cloud to talk to and how to authenticate.
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+  # We will add a backend for remote state later.
+  # For now, state is stored locally (not recommended for production).
+}
+
+provider "aws" {
+  region = "us-east-1"
+}
+
+# Step 2: Create an S3 bucket for the data lake
+# This is where your PySpark jobs will read from and write to.
+resource "aws_s3_bucket" "data_lake" {
+  bucket = "my-company-data-lake-20240115"  # Must be globally unique
+
+  tags = {
+    Environment = "dev"
+    ManagedBy   = "terraform"
+    Project     = "data-platform"
+  }
+}
+
+# Enable versioning so you can recover accidentally deleted objects
+resource "aws_s3_bucket_versioning" "data_lake_versioning" {
+  bucket = aws_s3_bucket.data_lake.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Enable server-side encryption by default
+resource "aws_s3_bucket_server_side_encryption_configuration" "data_lake_encryption" {
+  bucket = aws_s3_bucket.data_lake.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# Block all public access - data lakes should NEVER be public
+resource "aws_s3_bucket_public_access_block" "data_lake_public_block" {
+  bucket = aws_s3_bucket.data_lake.id
+
+  block_public_acls       = true
+  block_public_policy      = true
+  ignore_public_acls       = true
+  restrict_public_buckets  = true
+}
+
+# Step 3: Create an IAM role for EMR
+# EMR needs a service role to interact with other AWS services.
+resource "aws_iam_role" "emr_service_role" {
+  name = "EMR_DefaultRole"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Service = "elasticmapreduce.amazonaws.com"
+        }
+        Action = "sts:AssumeRole"
+      }
+    ]
+  })
+
+  tags = {
+    ManagedBy = "terraform"
+  }
+}
+
+# Attach the AWS-managed EMR policy to the role
+# This gives EMR the permissions it needs to function.
+resource "aws_iam_role_policy_attachment" "emr_service_policy" {
+  role       = aws_iam_role.emr_service_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceRole"
+}
+
+# Step 4: Create the IAM role that EMR uses for EC2 instances
+# This is the role that your PySpark executors will assume.
+resource "aws_iam_role" "emr_job_flow_role" {
+  name = "EMR_EC2_DefaultRole"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Principal = {
+          Service = "ec2.amazonaws.com"
+        }
+        Action = "sts:AssumeRole"
+      }
+    ]
+  })
+
+  tags = {
+    ManagedBy = "terraform"
+  }
+}
+
+# Attach the AWS-managed EC2 profile policy for EMR
+resource "aws_iam_role_policy_attachment" "emr_ec2_policy" {
+  role       = aws_iam_role.emr_job_flow_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceforEC2Role"
+}
+
+# Create the instance profile (required for EC2 roles)
+resource "aws_iam_instance_profile" "emr_job_flow_profile" {
+  name = aws_iam_role.emr_job_flow_role.name
+  role = aws_iam_role.emr_job_flow_role.name
+}
+
+# Step 5: Output important values
+# These will be displayed after terraform apply
+output "data_lake_bucket_arn" {
+  value       = aws_s3_bucket.data_lake.arn
+  description = "The ARN of the data lake S3 bucket"
+}
+
+output "emr_service_role_arn" {
+  value       = aws_iam_role.emr_service_role.arn
+  description = "The ARN of the EMR service role"
+}
+</code></pre>
+
+<div class="callout tip">
+<div class="callout-title"><span class="callout-key">&#8594;</span> Understanding the Flow</div>
+<p>Notice the structure: <code>resource "aws_s3_bucket" "data_lake"</code> means "create an AWS S3 bucket and name it 'data_lake' within this Terraform configuration." The string "data_lake" is not the S3 bucket name -- it is the local identifier Terraform uses to reference this resource elsewhere in your code. The actual S3 bucket name is specified by the <code>bucket</code> argument. This distinction matters: you reference resources as <code>aws_s3_bucket.data_lake.id</code> in your code, and the real bucket name in AWS is <code>my-company-data-lake-20240115</code>.</p>
+</div>
+
+<h3>The Terraform Workflow</h3>
+
+<p>Now that you have your configuration, let us walk through the three commands that form the Terraform workflow. This is the cycle you will repeat every time you change your infrastructure.</p>
+
+<p><strong>Step 1: Install Terraform.</strong></p>
+
+<pre><code class="language-python"># On macOS with Homebrew:
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+
+# Verify installation:
+terraform version
+# Expected output: Terraform v1.x.x
+
+# On Linux:
+wget -O- https://releases.hashicorp.com/terraform/1.7.0/terraform_1.7.0_linux_amd64.zip
+unzip terraform_1.7.0_linux_amd64.zip
+sudo mv terraform /usr/local/bin/
+</code></pre>
+
+<p><strong>Step 2: Initialize Terraform.</strong> This downloads the AWS provider plugin and sets up the working directory.</p>
+
+<pre><code class="language-python">cd /path/to/your/terraform/project
+terraform init
+
+# Output:
+# Initializing the backend...
+# Initializing provider plugins...
+# - Installing hashicorp/aws v5.x.x...
+# Terraform has been successfully initialized!
+</code></pre>
+
+<p><strong>Step 3: Plan your changes.</strong> This is the most important step. Terraform compares your desired state (your code) against the current state (what exists in AWS) and shows you exactly what it will do. It will not change anything yet.</p>
+
+<pre><code class="language-python">terraform plan
+
+# Output shows:
+# + aws_s3_bucket.data_lake will be created
+#   + bucket: "my-company-data-lake-20240115"
+#   + tags.Environment: "dev"
+# + aws_iam_role.emr_service_role will be created
+#   + name: "EMR_DefaultRole"
+# Plan: 8 to add, 0 to change, 0 to destroy.
+</code></pre>
+
+<p><strong>Step 4: Apply your changes.</strong> Terraform executes the plan and creates the resources in AWS.</p>
+
+<pre><code class="language-python">terraform apply
+
+# Terraform shows the plan again and asks "Do you want to perform these actions?"
+# Type "yes" to confirm.
+
+# Output:
+# aws_s3_bucket.data_lake: Creating...
+# aws_s3_bucket.data_lake: Creation complete after 3s
+# aws_iam_role.emr_service_role: Creating...
+# aws_iam_role.emr_service_role: Creation complete after 2s
+# Apply complete! Resources: 8 added, 0 changed, 0 destroyed.
+# Outputs:
+#   data_lake_bucket_arn = "arn:aws:s3:::my-company-data-lake-20240115"
+#   emr_service_role_arn = "arn:aws:iam::123456789012:role/EMR_DefaultRole"
+</code></pre>
+
+<div class="callout warning">
+<div class="callout-title"><span class="callout-key">!</span> Always Review the Plan</div>
+<p>Never run <code>terraform apply</code> without reviewing the plan first. Terraform will destroy resources that are no longer declared in your code. If you accidentally remove a resource block (say, because of a bad merge), Terraform will delete that real AWS resource. The plan output clearly marks destructive changes with a red "-" symbol. Always read the plan. In production, always use <code>terraform plan</code> in CI and require human approval before apply.</p>
+</div>
+
+<h3>AWS CloudFormation: The AWS-Native Alternative</h3>
+
+<p><span class="term-ref">AWS CloudFormation</span> is Amazon's own infrastructure as code service. It is deeply integrated into AWS, requires no additional software installation, and is available in every AWS account by default. Where Terraform is a third-party tool that talks to AWS via API, CloudFormation is AWS's native provisioning engine.</p>
+
+<div class="term-def" data-term="aws-cloudformation">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">AWS CloudFormation</div>
+    <p class="term-def-desc">AWS's native infrastructure as code service that provisions and manages AWS resources through declarative templates written in YAML or JSON. CloudFormation handles the orchestration of resource creation, handles dependencies automatically, and rolls back failed changes as a unit. It is free to use (you pay only for the resources it creates) and requires no additional software beyond the AWS CLI or Management Console.</p>
+  </div>
+</div>
+
+<p>CloudFormation organizes infrastructure into <span class="term-ref">stacks</span>. A stack is a collection of AWS resources that are managed as a single unit. When you create a stack, CloudFormation reads your <span class="term-ref">template</span>, determines the correct order to create resources based on dependencies, and provisions everything. If any resource fails to create, CloudFormation rolls back the entire stack automatically.</p>
+
+<div class="term-def" data-term="stack">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Stack</div>
+    <p class="term-def-desc">In CloudFormation, a stack is a collection of AWS resources that are created, updated, and deleted together as a single unit. Each stack is associated with a template and has a lifecycle: create, update, delete. Stacks can reference other stacks, and CloudFormation tracks the status of all resources within a stack.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="template">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Template</div>
+    <p class="term-def-desc">A YAML or JSON file that declares the AWS resources to be created in a CloudFormation stack. Templates have sections for metadata, parameters, mappings, conditions, resources, and outputs. The Resources section is required; all other sections are optional. A template can range from a single resource to thousands of resources spanning multiple services.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="change-set">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Change Set</div>
+    <p class="term-def-desc">A preview of the changes that CloudFormation will make when you update a stack. Change sets show which resources will be added, modified, or deleted, and whether any modifications require resource replacement (deletion and recreation) versus in-place updates. Always review change sets before executing them, especially in production.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="stack-set">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Stack Set</div>
+    <p class="term-def-desc">A CloudFormation feature that lets you deploy the same stack across multiple AWS accounts and regions from a single management point. Stack sets are essential for multi-account architectures where you need the same infrastructure (like IAM roles or VPC configurations) deployed consistently across development, staging, and production accounts.</p>
+  </div>
+</div>
+
+<h3>Your First CloudFormation Template</h3>
+
+<p>Let us create the same S3 bucket and IAM roles using CloudFormation. This gives you a direct comparison with the Terraform approach above.</p>
+
+<pre><code class="language-python"># data-lake.yaml - CloudFormation template
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Data lake S3 bucket and EMR IAM roles'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: 'Deployment environment'
+
+  BucketName:
+    Type: String
+    Default: my-company-data-lake-20240115
+    Description: 'Globally unique S3 bucket name'
+
+Resources:
+  # S3 Bucket for the data lake
+  DataLakeBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: ManagedBy
+          Value: cloudformation
+
+  # EMR Service Role
+  EMRServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: EMR_DefaultRole
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: elasticmapreduce.amazonaws.com
+            Action: 'sts:AssumeRole'
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceRole
+      Tags:
+        - Key: ManagedBy
+          Value: cloudformation
+
+  # EMR Job Flow Role (for EC2 instances in the cluster)
+  EMRJobFlowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: EMR_EC2_DefaultRole
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: 'sts:AssumeRole'
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceforEC2Role
+      Tags:
+        - Key: ManagedBy
+          Value: cloudformation
+
+  # Instance Profile for the EMR EC2 role
+  EMRInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: EMR_EC2_DefaultRole
+      Roles:
+        - !Ref EMRJobFlowRole
+
+Outputs:
+  DataLakeBucketArn:
+    Description: 'ARN of the data lake S3 bucket'
+    Value: !GetAtt DataLakeBucket.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-DataLakeBucketArn'
+
+  EMRServiceRoleArn:
+    Description: 'ARN of the EMR service role'
+    Value: !GetAtt EMRServiceRole.Arn
+    Export:
+      Name: !Sub '${AWS::StackName}-EMRServiceRoleArn'
+</code></pre>
+
+<p>To deploy this template through the AWS CLI:</p>
+
+<pre><code class="language-python"># Validate the template syntax before deploying
+aws cloudformation validate-template \
+  --template-body file://data-lake.yaml
+
+# Create the stack
+aws cloudformation create-stack \
+  --stack-name data-lake-infrastructure \
+  --template-body file://data-lake.yaml \
+  --parameters ParameterKey=Environment,ParameterValue=dev \
+  --tags Key=Project,Value=data-platform
+
+# Wait for stack creation to complete
+aws cloudformation wait stack-create-complete \
+  --stack-name data-lake-infrastructure
+
+# Check the outputs
+aws cloudformation describe-stacks \
+  --stack-name data-lake-infrastructure \
+  --query "Stacks[0].Outputs"
+</code></pre>
+
+<h3>When to Use Terraform vs CloudFormation</h3>
+
+<div class="decision-framework">
+<h3>When to Use Terraform vs CloudFormation</h3>
+<p>Use <strong>Terraform</strong> when:</p>
+<ul>
+<li>Your organization uses multiple cloud providers (AWS + GCP, AWS + Azure) or plans to. Terraform's multi-cloud support is its strongest advantage.</li>
+<li>You want access to the largest ecosystem of providers and modules. Terraform's registry has thousands of community modules for everything from Kubernetes clusters to Datadog monitors.</li>
+<li>Your team includes engineers who are not AWS specialists. HCL is generally considered easier to read and write than YAML/JSON CloudFormation templates, especially for complex configurations.</li>
+<li>You need to manage non-AWS resources alongside AWS resources: GitHub repositories, Datadog monitors, PagerDuty services, Snowflake databases. Terraform providers exist for all of these.</li>
+<li>You value the plan-before-apply workflow with its clear, color-coded diff output.</li>
+</ul>
+<p>Use <strong>CloudFormation</strong> when:</p>
+<ul>
+<li>Your organization is AWS-only and committed to staying that way. CloudFormation's tight AWS integration is its strongest advantage.</li>
+<li>You want zero additional tooling. CloudFormation is available in every AWS account, requires no installation, and works from the console, CLI, or SDK.</li>
+<li>You need Stack Sets for multi-account deployment. While Terraform can handle this, CloudFormation Stack Sets are purpose-built for the pattern and integrate with AWS Organizations.</li>
+<li>You want automatic rollback on failure. If a resource fails to create, CloudFormation rolls back everything. Terraform partially applies by default (though you can enable similar behavior).</li>
+<li>Security or compliance policies restrict third-party tools. Some regulated environments only allow AWS-native tooling.</li>
+</ul>
+<p><strong>Key trade-offs:</strong> Terraform has better modularity, a richer ecosystem, and a more readable language. CloudFormation has zero installation overhead, automatic rollback, and deeper AWS integration. In practice, most data engineering teams at AWS-only companies use Terraform because of its ecosystem and readability, but CloudFormation is the right choice when organizational constraints require it.</p>
+</div>
+
+<h3>Connecting IaC to What You Know</h3>
+
+<p>If you are a PySpark data engineer moving to the cloud, IaC is the bridge between the infrastructure you need and the code you write. Consider this chain:</p>
+
+<ol>
+<li>Terraform creates your S3 buckets (raw, curated, analytics zones).</li>
+<li>Terraform creates your IAM roles with the right permissions.</li>
+<li>Terraform provisions your EMR cluster.</li>
+<li>Your PySpark job runs on that EMR cluster, reading Parquet files from those S3 buckets, using those IAM roles for authentication.</li>
+<li>When you need a new bucket for a new data source, you add it to Terraform, not to the AWS console.</li>
+</ol>
+
+<p>This is how a professional data platform operates. The infrastructure is code. The pipelines are code. The entire system is reproducible, auditable, and under version control. You are no longer a person who clicks buttons in a console. You are an engineer who writes code that creates infrastructure.</p>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> Senior DE in Practice</div>
+<p>In a production data platform, the connection between IaC and your data pipelines is tight. When a new data source is onboarded, the process begins with a Terraform pull request: add the S3 bucket, add the IAM policy, add the Glue crawler. Only after that PR is merged and applied does the Airflow DAG that processes the new data source get deployed. Infrastructure changes and pipeline changes are reviewed together. This prevents the common failure mode where a pipeline fails because someone forgot to grant a permission or create a bucket. By tying infrastructure and pipeline code together in the same workflow, you eliminate an entire class of deployment errors.</p>
+</div>
+
+</section>
+
+<section class="difficulty-intermediate">
+<h2>Intermediate: Structuring and Scaling Your IaC</h2>
+
+<h3>Terraform Modules: Reusable Infrastructure Packages</h3>
+
+<p>As your data platform grows, you will notice patterns. Every S3 bucket needs the same public access block, the same encryption configuration, the same lifecycle rules. Every EMR cluster needs the same IAM roles, the same security groups, the same CloudWatch log groups. Instead of copying and pasting these blocks across configurations, you package them into <span class="term-ref">modules</span>.</p>
+
+<div class="term-def" data-term="module">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Module</div>
+    <p class="term-def-desc">A reusable, self-contained package of Terraform configuration that defines a set of related resources. Modules are the primary way to organize Terraform code: they encapsulate complexity, expose a clean interface through variables and outputs, and can be versioned and shared across teams. A module can be a local directory, a Git repository, or a published module in the Terraform Registry.</p>
+  </div>
+</div>
+
+<p>Let us create a module for a data lake S3 bucket. This module will encapsulate all the configuration that every data lake bucket needs: versioning, encryption, public access block, and lifecycle rules.</p>
+
+<pre><code class="language-python"># modules/s3-data-lake-bucket/main.tf
+
+variable "bucket_name" {
+  type        = string
+  description = "Globally unique name for the S3 bucket"
+}
+
+variable "environment" {
+  type        = string
+  description = "Environment (dev, staging, prod)"
+}
+
+variable "enable_lifecycle" {
+  type        = bool
+  default     = true
+  description = "Whether to enable lifecycle rules for transitioning to cheaper storage"
+}
+
+variable "noncurrent_version_expiration_days" {
+  type        = number
+  default     = 90
+  description = "Days after which non-current versions are expired"
+}
+
+# Create the S3 bucket
+resource "aws_s3_bucket" "this" {
+  bucket = var.bucket_name
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+# Enable versioning
+resource "aws_s3_bucket_versioning" "this" {
+  bucket = aws_s3_bucket.this.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Enable server-side encryption with SSE-S3
+resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
+  bucket = aws_s3_bucket.this.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# Block all public access - this is critical for data lakes
+resource "aws_s3_bucket_public_access_block" "this" {
+  bucket = aws_s3_bucket.this.id
+
+  block_public_acls       = true
+  block_public_policy      = true
+  ignore_public_acls       = true
+  restrict_public_buckets  = true
+}
+
+# Lifecycle configuration to manage costs
+resource "aws_s3_bucket_lifecycle_configuration" "this" {
+  count  = var.enable_lifecycle ? 1 : 0
+  bucket = aws_s3_bucket.this.id
+
+  rule {
+    id     = "transition-to-ia"
+    status = "Enabled"
+
+    transition {
+      days          = 90
+      storage_class = "STANDARD_IA"
+    }
+
+    transition {
+      days          = 180
+      storage_class = "GLACIER"
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = var.noncurrent_version_expiration_days
+    }
+  }
+}
+
+# Outputs expose values that other modules or the root config need
+output "bucket_arn" {
+  value = aws_s3_bucket.this.arn
+}
+
+output "bucket_name" {
+  value = aws_s3_bucket.this.id
+}
+</code></pre>
+
+<p>Now use this module to create all the buckets for your data lake:</p>
+
+<pre><code class="language-python"># main.tf - Using the data lake bucket module
+
+module "raw_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name         = "my-company-raw-${var.environment}"
+  environment         = var.environment
+  enable_lifecycle    = true
+}
+
+module "curated_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name         = "my-company-curated-${var.environment}"
+  environment         = var.environment
+  enable_lifecycle    = true
+}
+
+module "analytics_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name                  = "my-company-analytics-${var.environment}"
+  environment                  = var.environment
+  enable_lifecycle             = true
+  noncurrent_version_expiration_days = 30  # Analytics data changes more frequently
+}
+</code></pre>
+
+<div class="callout tip">
+<div class="callout-title"><span class="callout-key">&#8594;</span> Module Design Principle</div>
+<p>A good module does one thing well and exposes a clean interface. Our S3 data lake bucket module handles everything related to a single bucket: creation, versioning, encryption, public access blocking, and lifecycle rules. If you find your module trying to create S3 buckets <em>and</em> EMR clusters <em>and</em> IAM roles, split it into separate modules. Each module should represent one logical component of your infrastructure.</p>
+</div>
+
+<h3>Remote State: Sharing State Across Your Team</h3>
+
+<p>When you run Terraform locally, the state file is stored on your machine in a file called <code>terraform.tfstate</code>. This works for learning, but it breaks in a team. If two engineers run <code>terraform apply</code> at the same time with different local state files, they will corrupt the state and potentially corrupt the infrastructure. The solution is <span class="term-ref">remote state</span> stored in an S3 bucket with <span class="term-ref">state locking</span> via DynamoDB.</p>
+
+<div class="term-def" data-term="remote-state">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Remote State</div>
+    <p class="term-def-desc">Terraform state stored in a shared, centralized backend (typically an S3 bucket) rather than on a local filesystem. Remote state enables team collaboration because everyone references the same state file. It also provides durability (S3 is more reliable than a laptop hard drive) and enables state locking to prevent concurrent modifications.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="state-locking">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">State Locking</div>
+    <p class="term-def-desc">A mechanism that prevents multiple users or processes from modifying the Terraform state file simultaneously. When one user runs <code>terraform apply</code>, Terraform acquires a lock (typically via DynamoDB). If another user tries to apply while the lock is held, they receive an error. State locking prevents race conditions that can corrupt the state file and lead to infrastructure inconsistencies.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># backend.tf - Configure remote state
+
+terraform {
+  backend "s3" {
+    bucket         = "my-company-terraform-state"
+    key            = "data-platform/terraform.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "terraform-state-lock"
+  }
+}
+
+# Note: The S3 bucket and DynamoDB table must exist BEFORE you configure
+# the backend. Create them manually once (or use a bootstrap script):
+#
+# aws s3api create-bucket --bucket my-company-terraform-state
+# aws s3api put-bucket-versioning --bucket my-company-terraform-state \
+#   --versioning-configuration Status=Enabled
+# aws dynamodb create-table --table-name terraform-state-lock \
+#   --attribute-definitions AttributeName=LockID,AttributeType=S \
+#   --key-schema AttributeName=LockID,KeyType=HASH \
+#   --billing-mode PAY_PER_REQUEST
+</code></pre>
+
+<div class="callout warning">
+<div class="callout-title"><span class="callout-key">!</span> The Bootstrap Problem</div>
+<p>Remote state creates a chicken-and-egg problem: you need an S3 bucket to store your state, but you want to use Terraform to create that S3 bucket. The standard solution is to create the state bucket and DynamoDB lock table manually (or with a small bootstrap script) once, and then manage everything else through Terraform. Some teams create a separate "bootstrap" Terraform configuration that creates only the state backend, and then all other configurations use that backend. This bootstrap configuration uses local state and is applied very infrequently.</p>
+</div>
+
+<h3>Workspaces: Managing Multiple Environments</h3>
+
+<p><span class="term-ref">Terraform workspaces</span> let you manage multiple deployments of the same configuration. You use the same code, but each workspace has its own state file. This is useful for maintaining development, staging, and production environments that are structurally identical but differ in scale, naming, and configuration.</p>
+
+<div class="term-def" data-term="workspace">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Workspace</div>
+    <p class="term-def-desc">A Terraform feature that allows multiple named states to be associated with a single configuration. Each workspace has its own state file, so you can deploy the same infrastructure to multiple environments (dev, staging, prod) from the same code. Workspaces are selected with <code>terraform workspace select</code> and the current workspace name is available via <code>terraform.workspace</code> in your configuration.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># Using workspaces in your configuration
+
+# Create and switch workspaces
+# terraform workspace new dev
+# terraform workspace new staging
+# terraform workspace new prod
+# terraform workspace select dev
+
+# Use workspace name to parameterize your infrastructure
+locals {
+  environment = terraform.workspace
+
+  # Scale infrastructure by environment
+  emr_instance_counts = {
+    dev     = 2
+    staging = 4
+    prod    = 10
+  }
+
+  emr_instance_type = {
+    dev     = "m5.xlarge"
+    staging = "m5.2xlarge"
+    prod    = "m5.4xlarge"
+  }
+}
+
+# Now use these locals in your resources
+resource "aws_emr_cluster" "data_pipeline" {
+  name          = "data-pipeline-${local.environment}"
+  release_label = "emr-6.9.0"
+
+  # Dynamic instance count based on workspace
+  core_instance_count = local.emr_instance_counts[local.environment]
+  core_instance_type  = local.emr_instance_type[local.environment]
+
+  # ... other configuration
+}
+</code></pre>
+
+<div class="callout tip">
+<div class="callout-title"><span class="callout-key">&#8594;</span> Workspaces vs Separate Configurations</div>
+<p>Workspaces are convenient for simple environment differences, but many teams prefer a different approach: separate Terraform configurations (separate directories) for each environment, each with its own tfvars file. This approach is more explicit, avoids the risk of accidentally applying to the wrong workspace, and makes it easier to have environment-specific resources. Use workspaces when environments are truly identical except for scale and naming. Use separate configurations when environments differ significantly in structure.</p>
+</div>
+
+<h3>CloudFormation Deep Dive: Nested Stacks and Cross-Stack References</h3>
+
+<p>Just as Terraform has modules, CloudFormation has <span class="term-ref">nested stacks</span> for organizing complex infrastructure. A nested stack is a resource within a parent stack that creates another stack from a separate template. This lets you break large templates into smaller, manageable pieces.</p>
+
+<div class="term-def" data-term="nested-stack">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Nested Stack</div>
+    <p class="term-def-desc">A CloudFormation stack created as a resource within another (parent) stack. The parent template references a child template using the AWS::CloudFormation::Stack resource type. Nested stacks let you decompose large templates into smaller, reusable units. Each nested stack has its own lifecycle but is managed as part of the parent stack.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># parent-stack.yaml - A parent stack that orchestrates nested stacks
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Data Platform - Parent Stack'
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+
+Resources:
+  # Nested stack for storage resources
+  StorageStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: https://my-company-cfn-templates.s3.amazonaws.com/storage.yaml
+      Parameters:
+        Environment: !Ref Environment
+
+  # Nested stack for IAM roles
+  # Depends on the storage stack for bucket ARNs
+  IamStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: StorageStack
+    Properties:
+      TemplateURL: https://my-company-cfn-templates.s3.amazonaws.com/iam.yaml
+      Parameters:
+        Environment: !Ref Environment
+        RawBucketArn: !GetAtt StorageStack.Outputs.RawBucketArn
+        CuratedBucketArn: !GetAtt StorageStack.Outputs.CuratedBucketArn
+
+  # Nested stack for compute (EMR)
+  ComputeStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: IamStack
+    Properties:
+      TemplateURL: https://my-company-cfn-templates.s3.amazonaws.com/compute.yaml
+      Parameters:
+        Environment: !Ref Environment
+        EmrServiceRoleArn: !GetAtt IamStack.Outputs.EmrServiceRoleArn
+
+Outputs:
+  DataLakeBucketArn:
+    Value: !GetAtt StorageStack.Outputs.AnalyticsBucketArn
+</code></pre>
+
+<p>Cross-stack references let one stack consume the outputs of another stack without nesting. In CloudFormation, you use the <code>Export</code> and <code>Fn::ImportValue</code> intrinsics:</p>
+
+<pre><code class="language-python"># In the storage stack template, export the bucket ARN:
+Outputs:
+  RawBucketArn:
+    Value: !GetAtt RawBucket.Arn
+    Export:
+      Name: DataPlatform-RawBucketArn
+
+# In the IAM stack template, import the bucket ARN:
+Resources:
+  DataProcessingPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:ListBucket
+            Resource:
+              - !ImportValue DataPlatform-RawBucketArn
+              - !Join ['', [!ImportValue DataPlatform-RawBucketArn, '/*']]
+</code></pre>
+
+<h3>Parameterization: Making Infrastructure Configurable</h3>
+
+<p>Hardcoded values are the enemy of reusable infrastructure. Terraform variables and CloudFormation parameters let you externalize the values that change between environments or deployments.</p>
+
+<pre><code class="language-python"># variables.tf - Terraform variables for the data platform
+
+variable "environment" {
+  type        = string
+  description = "Deployment environment"
+}
+
+variable "aws_region" {
+  type        = string
+  default     = "us-east-1"
+  description = "AWS region for all resources"
+}
+
+variable "raw_bucket_name" {
+  type        = string
+  description = "Name for the raw data S3 bucket (must be globally unique)"
+}
+
+variable "emr_core_instance_count" {
+  type        = number
+  default     = 2
+  description = "Number of core instances in the EMR cluster"
+
+  validation {
+    condition     = var.emr_core_instance_count >= 1 && var.emr_core_instance_count <= 100
+    error_message = "EMR core instance count must be between 1 and 100."
+  }
+}
+
+variable "emr_core_instance_type" {
+  type        = string
+  default     = "m5.xlarge"
+  description = "EC2 instance type for EMR core nodes"
+}
+
+variable "vpc_cidr" {
+  type        = string
+  default     = "10.0.0.0/16"
+  description = "CIDR block for the VPC"
+}
+
+variable "enable_delta_lake" {
+  type        = bool
+  default     = true
+  description = "Whether to configure EMR with Delta Lake support"
+}
+
+# Sensitive variable - value will be hidden in logs
+variable "db_password" {
+  type        = string
+  sensitive   = true
+  description = "Password for the metadata database (marked sensitive)"
+}
+</code></pre>
+
+<pre><code class="language-python"># terraform.tfvars - Variable values for the dev environment
+
+environment            = "dev"
+aws_region             = "us-east-1"
+raw_bucket_name        = "my-company-raw-dev"
+emr_core_instance_count = 2
+emr_core_instance_type = "m5.xlarge"
+vpc_cidr               = "10.0.0.0/16"
+enable_delta_lake      = true
+</code></pre>
+
+<pre><code class="language-python"># prod.tfvars - Variable values for production
+
+environment            = "prod"
+aws_region             = "us-east-1"
+raw_bucket_name        = "my-company-raw-prod"
+emr_core_instance_count = 10
+emr_core_instance_type = "m5.4xlarge"
+vpc_cidr               = "10.1.0.0/16"
+enable_delta_lake      = true
+</code></pre>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> Senior DE in Practice</div>
+<p>In production, we never put sensitive values like database passwords in tfvars files, even though Terraform marks them as sensitive. Instead, we store secrets in AWS Secrets Manager and reference them using data sources. This way, the secret never appears in our Git repository, our CI/CD logs, or our Terraform state file (though Terraform state can still contain sensitive values, so access to the state file must be tightly controlled). The pattern is: store the secret in Secrets Manager manually or through a separate bootstrap process, then read it in Terraform with a data source.</p>
+</div>
+
+<h3>Managing Secrets in IaC</h3>
+
+<p>Handling secrets -- database credentials, API keys, encryption keys -- requires special care in IaC. Never commit secrets to Git. Instead, use dedicated secret management services.</p>
+
+<pre><code class="language-python"># Reading secrets from AWS Secrets Manager in Terraform
+
+data "aws_secretsmanager_secret" "db_credentials" {
+  name = "data-platform/db-credentials"
+}
+
+data "aws_secretsmanager_secret_version" "db_credentials" {
+  secret_id = data.aws_secretsmanager_secret.db_credentials.id
+}
+
+# Access individual fields from a JSON secret
+locals {
+  db_creds = jsondecode(data.aws_secretsmanager_secret_version.db_credentials.secret_string)
+}
+
+# Use the secret value in a resource
+resource "aws_glue_connection" "data_source" {
+  name = "source-database"
+
+  connection_properties = {
+    JDBC_CONNECTION_URL = "jdbc:postgresql://host:5432/mydb"
+    USERNAME            = local.db_creds["username"]
+    PASSWORD            = local.db_creds["password"]
+  }
+}
+
+# For non-secret configuration values, AWS Systems Manager Parameter Store
+# is a lighter-weight alternative to Secrets Manager
+data "aws_ssm_parameter" "vpc_id" {
+  name = "/data-platform/vpc-id"
+}
+</code></pre>
+
+<div class="callout warning">
+<div class="callout-title"><span class="callout-key">!</span> State Files Contain Sensitive Data</div>
+<p>Even when you mark a Terraform variable as <code>sensitive</code>, the value may still appear in the state file. This means access to your remote state bucket must be tightly controlled. Use an S3 bucket policy that restricts access to only the roles and users who need it. Enable S3 server access logging on the state bucket. Enable versioning so you can recover from accidental corruption. Treat your Terraform state file with the same security rigor you would apply to a database credential file.</p>
+</div>
+
+<h3>CI/CD for Infrastructure: Automating the Apply</h3>
+
+<p>In a mature data platform, no one runs <code>terraform apply</code> from their laptop. Instead, infrastructure changes go through a CI/CD pipeline: you open a pull request, the CI system runs <code>terraform plan</code> and posts the plan as a comment, reviewers approve the change, and the CD system runs <code>terraform apply</code> after merge. This ensures that every infrastructure change is reviewed, tested, and applied consistently.</p>
+
+<pre><code class="language-python"># .github/workflows/terraform.yml
+name: Terraform CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['terraform/**']
+  push:
+    branches: [main]
+    paths: ['terraform/**']
+
+env:
+  TF_VERSION: "1.7.0"
+  AWS_REGION: "us-east-1"
+
+jobs:
+  # Run on pull requests: validate and plan
+  plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/GitHubActionsTerraformRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform Init
+        run: terraform init -backend=false
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -diff
+
+      - name: Terraform Init (with backend)
+        run: terraform init
+
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+
+      - name: Post Plan Comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('terraform/tfplan', 'utf8');
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `### Terraform Plan\n\`\`\`\n${plan}\n\`\`\``
+            });
+
+  # Run on merge to main: apply
+  apply:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    needs: []
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/GitHubActionsTerraformRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Terraform Init
+        run: terraform init
+
+      - name: Terraform Apply
+        run: terraform apply -auto-approve
+</code></pre>
+
+<div class="callout tip">
+<div class="callout-title"><span class="callout-key">&#8594;</span> CI/CD Security for Terraform</div>
+<p>Notice that the GitHub Actions workflow uses OIDC to assume an IAM role rather than storing long-lived AWS access keys as GitHub secrets. This is the recommended pattern: GitHub Actions presents a JWT token, AWS validates it via OIDC trust relationship, and issues temporary credentials. No access keys are stored anywhere. The IAM role should have the minimum permissions needed to manage your Terraform resources. This is a production best practice that you should adopt from day one.</p>
+</div>
+
+<h3>Testing Infrastructure Code</h3>
+
+<p>Infrastructure code needs testing just like application code. The testing pyramid for IaC has three levels:</p>
+
+<ol>
+<li><strong>Syntax and validation tests</strong> catch typos and formatting errors before you even plan.</li>
+<li><strong>Policy and security tests</strong> catch violations of organizational rules (no public S3 buckets, all EBS volumes encrypted).</li>
+<li><strong>Integration tests</strong> actually deploy resources and verify they work correctly.</li>
+</ol>
+
+<pre><code class="language-python"># Level 1: Syntax validation
+
+# Terraform built-in validation
+terraform validate
+terraform fmt -check -diff
+
+# tflint - catches common errors that terraform validate misses
+# Install: brew install tflint
+tflint
+
+# Sample .tflint.hcl configuration
+plugin "aws" {
+  enabled = true
+  version = "0.28.0"
+  source  = "github.com/terraform-linters/tflint-ruleset-aws"
+}
+
+# For CloudFormation:
+# cfn-lint validates templates against the CloudFormation specification
+pip install cfn-lint
+cfn-lint data-lake.yaml
+</code></pre>
+
+<pre><code class="language-python"># Level 2: Policy and security tests with Checkov
+
+# Install Checkov
+pip install checkov
+
+# Scan Terraform code for security and compliance violations
+checkov -d terraform/ --framework terraform
+
+# Example output:
+# Check: CKV_AWS_18 - "Ensure S3 bucket has access logging enabled"
+#   FAILED for resource: aws_s3_bucket.data_lake
+#
+# Check: CKV_AWS_144 - "Ensure S3 bucket has cross-region replication enabled"
+#   PASSED for resource: aws_s3_bucket.data_lake
+#
+# Check: CKV_AWS_53 - "Ensure S3 bucket has public access block"
+#   PASSED for resource: aws_s3_bucket.data_lake
+
+# Run only specific checks (useful in CI)
+checkov -d terraform/ --check CKV_AWS_18,CKV_AWS_53
+
+# Skip specific checks (when you have a documented exception)
+checkov -d terraform/ --skip-check CKV_AWS_144
+</code></pre>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> Senior DE in Practice</div>
+<p>We run Checkov in our CI pipeline on every pull request. The check fails the build if any "high" severity issues are found. Medium and low severity issues generate warnings. We document every exception in a <code>.checkov.yml</code> file with a Jira ticket number explaining why the exception is necessary. This gives us a clear audit trail: every security exception is documented, time-limited, and approved. When auditors ask "why is this S3 bucket not using KMS encryption?", we can point to the exception record with the business justification.</p>
+</div>
+
+<h3>IaC for a Complete Data Platform</h3>
+
+<p>Let us bring together everything from this chapter into a single Terraform configuration that provisions the core components of a data platform. This is the kind of configuration a senior data engineer writes and maintains.</p>
+
+<pre><code class="language-python"># main.tf - Complete data platform infrastructure
+
+# -------------------------------------------------------
+# Provider Configuration
+# -------------------------------------------------------
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+
+  backend "s3" {
+    bucket         = "my-company-terraform-state"
+    key            = "data-platform/${var.environment}/terraform.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "terraform-state-lock"
+  }
+}
+
+provider "aws" {
+  region = var.aws_region
+}
+
+# -------------------------------------------------------
+# S3 Data Lake Buckets
+# -------------------------------------------------------
+module "raw_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name = "${var.project_name}-raw-${var.environment}"
+  environment = var.environment
+}
+
+module "curated_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name = "${var.project_name}-curated-${var.environment}"
+  environment = var.environment
+}
+
+module "analytics_bucket" {
+  source = "./modules/s3-data-lake-bucket"
+
+  bucket_name                          = "${var.project_name}-analytics-${var.environment}"
+  environment                          = var.environment
+  noncurrent_version_expiration_days   = 30
+}
+
+# -------------------------------------------------------
+# Glue Catalog Database
+# -------------------------------------------------------
+resource "aws_glue_catalog_database" "data_lake" {
+  name = "${var.project_name}_${var.environment}"
+}
+
+# -------------------------------------------------------
+# IAM Roles for EMR
+# -------------------------------------------------------
+resource "aws_iam_role" "emr_service_role" {
+  name = "${var.project_name}-emr-service-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = { Service = "elasticmapreduce.amazonaws.com" }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "emr_service" {
+  role       = aws_iam_role.emr_service_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceRole"
+}
+
+# Custom policy for S3 access
+resource "aws_iam_role_policy" "emr_s3_access" {
+  name = "emr-s3-access"
+  role = aws_iam_role.emr_service_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject",
+          "s3:ListBucket"
+        ]
+        Resource = [
+          module.raw_bucket.bucket_arn,
+          "${module.raw_bucket.bucket_arn}/*",
+          module.curated_bucket.bucket_arn,
+          "${module.curated_bucket.bucket_arn}/*",
+          module.analytics_bucket.bucket_arn,
+          "${module.analytics_bucket.bucket_arn}/*"
+        ]
+      }
+    ]
+  })
+}
+
+# EMR EC2 instance role
+resource "aws_iam_role" "emr_ec2_role" {
+  name = "${var.project_name}-emr-ec2-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "emr_ec2" {
+  role       = aws_iam_role.emr_ec2_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonElasticMapReduceforEC2Role"
+}
+
+resource "aws_iam_instance_profile" "emr_ec2_profile" {
+  name = aws_iam_role.emr_ec2_role.name
+  role = aws_iam_role.emr_ec2_role.name
+}
+
+# -------------------------------------------------------
+# EMR Cluster
+# -------------------------------------------------------
+resource "aws_emr_cluster" "data_pipeline" {
+  name          = "${var.project_name}-pipeline-${var.environment}"
+  release_label = var.emr_release_label
+
+  applications  = ["Spark", "Hadoop", "Hive", "JupyterHub"]
+
+  service_role = aws_iam_role.emr_service_role.arn
+
+  ec2_attributes {
+    instance_profile = aws_iam_instance_profile.emr_ec2_profile.arn
+    subnet_id         = var.subnet_id
+    emr_managed_master_security_group = var.emr_master_security_group
+    emr_managed_slave_security_group  = var.emr_slave_security_group
+  }
+
+  master_instance_group {
+    instance_type = var.emr_master_instance_type
+    instance_count = 1
+  }
+
+  core_instance_group {
+    instance_type  = var.emr_core_instance_type
+    instance_count = var.emr_core_instance_count
+
+    ebs_config {
+      size = var.emr_ebs_size
+      type = "gp3"
+    }
+  }
+
+  # Bootstrap action to install Delta Lake and other Python packages
+  bootstrap_action {
+    path = "s3://${var.project_name}-bootstrap/install-delta.sh"
+    name = "install-delta-lake"
+  }
+
+  step {
+    action_on_failure = "CONTINUE"
+    name              = "configure-spark"
+
+    hadoop_jar_step {
+      jar  = "command-runner.jar"
+      args = ["spark-submit", "--deploy-mode", "cluster", "--conf", "spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension", "s3://${var.project_name}-bootstrap/configure-spark.py"]
+    }
+  }
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+# -------------------------------------------------------
+# MWAA (Managed Airflow) Environment
+# -------------------------------------------------------
+resource "aws_mwaa_environment" "data_orchestration" {
+  name              = "${var.project_name}-airflow-${var.environment}"
+  airflow_version   = "2.8.1"
+
+  source_bucket_arn = "arn:aws:s3:::${var.project_name}-dags-${var.environment}"
+  dag_s3_path       = "dags/"
+
+  execution_role_arn = aws_iam_role.mwaa_role.arn
+
+  network_configuration {
+    security_group_ids = [var.mwaa_security_group_id]
+    subnet_ids         = var.private_subnet_ids
+  }
+
+  environment_variables = {
+    ENVIRONMENT         = var.environment
+    RAW_BUCKET          = module.raw_bucket.bucket_name
+    CURATED_BUCKET      = module.curated_bucket.bucket_name
+    ANALYTICS_BUCKET    = module.analytics_bucket.bucket_name
+    GLUE_DATABASE       = aws_glue_catalog_database.data_lake.name
+  }
+
+  logging_configuration {
+    dag_processor_logs {
+      enabled   = true
+      log_level = "INFO"
+    }
+    scheduler_logs {
+      enabled   = true
+      log_level = "INFO"
+    }
+    task_logs {
+      enabled   = true
+      log_level = "INFO"
+    }
+    webserver_logs {
+      enabled   = true
+      log_level = "INFO"
+    }
+    worker_logs {
+      enabled   = true
+      log_level = "INFO"
+    }
+  }
+
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}
+
+# MWAA execution role
+resource "aws_iam_role" "mwaa_role" {
+  name = "${var.project_name}-mwaa-${var.environment}"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = { Service = "airflow.amazonaws.com" }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "mwaa_policy" {
+  name = "mwaa-policy"
+  role = aws_iam_role.mwaa_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:ListBucket"
+        ]
+        Resource = ["arn:aws:s3:::*"]
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "airflow:CreateWebLoginToken",
+          "airflow:GetEnvironment"
+        ]
+        Resource = ["*"]
+      }
+    ]
+  })
+}
+
+# -------------------------------------------------------
+# Outputs
+# -------------------------------------------------------
+output "raw_bucket_name" {
+  value = module.raw_bucket.bucket_name
+}
+
+output "curated_bucket_name" {
+  value = module.curated_bucket.bucket_name
+}
+
+output "analytics_bucket_name" {
+  value = module.analytics_bucket.bucket_name
+}
+
+output "glue_database_name" {
+  value = aws_glue_catalog_database.data_lake.name
+}
+
+output "emr_cluster_id" {
+  value = aws_emr_cluster.data_pipeline.id
+}
+
+output "mwaa_environment_name" {
+  value = aws_mwaa_environment.data_orchestration.name
+}
+</code></pre>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> Senior DE in Practice</div>
+<p>This complete configuration is typical of what a senior data engineer maintains. Notice the structure: provider and backend configuration first, then S3 buckets, then IAM roles, then compute (EMR), then orchestration (MWAA). The dependency order is explicit: IAM roles reference S3 bucket ARNs, EMR references IAM roles, MWAA references S3 bucket names. Terraform resolves these dependencies automatically, but organizing your code in dependency order makes it readable for humans. Also notice that every resource has tags indicating the environment and that it is managed by Terraform. These tags are essential for cost tracking, auditing, and identifying resources that were created outside of Terraform (unmanaged resources).</p>
+</div>
+
+</section>
+
+<section class="difficulty-advanced">
+<h2>Advanced: Policy, Governance, and Enterprise IaC</h2>
+
+<h3>Policy as Code: Enforcing Standards Automatically</h3>
+
+<p>In a large organization, you cannot rely on code reviews alone to enforce infrastructure standards. You need automated guardrails that prevent violations before they reach production. <span class="term-ref">Policy as Code</span> is the practice of encoding organizational rules -- security requirements, compliance constraints, cost limits -- as executable policies that are evaluated against your IaC before it is applied.</p>
+
+<div class="term-def" data-term="policy-as-code">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Policy as Code</div>
+    <p class="term-def-desc">The practice of writing organizational policies as executable code that automatically validates infrastructure configurations against security, compliance, and operational rules. Instead of relying on humans to remember and enforce policies during code review, policy as code tools evaluate every configuration change automatically and block violations before they are applied.</p>
+  </div>
+</div>
+
+<p>The two most widely used policy as code frameworks for IaC are OPA (Open Policy Agent) and Checkov. Let us see both in action.</p>
+
+<pre><code class="language-python"># OPA/Rego policy: No public S3 buckets allowed
+# File: policies/s3_no_public.rego
+
+package terraform.aws.s3
+
+import future.keywords.if
+
+# Deny any S3 bucket that has public access enabled
+deny[msg] if {
+  resource := input.resource_changes[_]
+  resource.type == "aws_s3_bucket"
+  resource.change.after == {"acl": "public-read"} |
+               resource.change.after == {"acl": "public-read-write"} |
+               resource.change.after == {"acl": "public-read-acp"} |
+               resource.change.after == {"acl": "public-read-write-acp"}
+  msg := sprintf("S3 bucket '%s' must not have public ACL '%s'", [
+    resource.name,
+    resource.change.after.acl
+  ])
+}
+
+# Deny S3 buckets without public access block
+deny[msg] if {
+  resource := input.resource_changes[_]
+  resource.type == "aws_s3_bucket"
+  not has_public_access_block(resource.name)
+  msg := sprintf("S3 bucket '%s' must have a public access block", [resource.name])
+}
+
+has_public_access_block(bucket_name) {
+  resource := input.resource_changes[_]
+  resource.type == "aws_s3_bucket_public_access_block"
+  resource.change.after.bucket == bucket_name
+}
+</code></pre>
+
+<pre><code class="language-python"># Checkov policy: Custom check for EBS encryption
+# File: checks/ebs_encrypted.py
+
+from checkov.terraform.checks.resource.base_resource_check import BaseResourceCheck
+
+class EBSEncryptionCheck(BaseResourceCheck):
+    def __init__(self):
+        name = "Ensure all EBS volumes are encrypted"
+        id = "CKV_CUSTOM_001"
+        supported_resources = ["aws_ebs_volume", "aws_instance"]
+        categories = ["encryption", "security"]
+        super().__init__(name=name, id=id, categories=categories, supported_resources=supported_resources)
+
+    def scan_resource_conf(self, conf):
+        """
+        Looks for encrypted = true in EBS volume configurations.
+        Returns CheckResult.PASSED if encrypted, FAILED otherwise.
+        """
+        if "encrypted" in conf:
+            if conf["encrypted"] == [True]:
+                return CheckResult.PASSED
+        return CheckResult.FAILED
+
+scanner = EBSEncryptionCheck()
+</code></pre>
+
+<div class="callout bestpractice">
+<div class="callout-title"><span class="callout-key">&#9733;</span> Senior DE in Practice</div>
+<p>In my team, every S3 bucket, every IAM role, every EMR cluster is defined in Terraform. No one creates resources by hand. If they do, our drift detection catches it within 24 hours. We run Checkov on every pull request, and the build fails if any high-severity policy is violated. We also run OPA policies that are specific to our organization: no data processing outside the us-east-1 region (for data residency compliance), all S3 buckets must have lifecycle policies (for cost management), and all EMR clusters must use spot instances for core nodes (for budget control). These are not suggestions -- they are hard blocks enforced by CI. If you need an exception, you open a ticket, get security approval, and add a documented skip comment in the code.</p>
+</div>
+
+<h3>Drift Detection and Remediation</h3>
+
+<p>Drift is inevitable in any organization. A developer debugging a production issue adds a temporary security group rule through the console. An automated script enables logging on an S3 bucket. A compliance tool modifies an encryption setting. All of these changes create drift -- a gap between what your IaC declares and what actually exists.</p>
+
+<p>Detecting drift requires actively comparing your declared state against the real state. Both Terraform and CloudFormation provide mechanisms for this.</p>
+
+<pre><code class="language-python"># Terraform drift detection
+
+# Method 1: Run terraform plan and check for unexpected differences
+terraform plan -detailed-exitcode
+# Exit code 0 = no changes (no drift)
+# Exit code 1 = error
+# Exit code 2 = changes needed (potential drift or intentional code change)
+
+# Method 2: Import drifted resources back into Terraform state
+# If someone created a resource outside Terraform, import it:
+terraform import aws_s3_bucket.manual_bucket manually-created-bucket-name
+
+# Then add the corresponding resource block to your Terraform configuration:
+resource "aws_s3_bucket" "manual_bucket" {
+  bucket = "manually-created-bucket-name"
+  # Add all the configuration to match the actual resource
+}
+
+# Method 3: Use terraform refresh to update state from real infrastructure
+# CAUTION: This modifies your state file. Run it carefully.
+terraform refresh
+
+# CloudFormation drift detection
+# CloudFormation has built-in drift detection for stacks:
+aws cloudformation detect-stack-drift \
+  --stack-name data-lake-infrastructure
+
+# Check drift detection status
+aws cloudformation describe-stack-drift-detection-status \
+  --stack-drift-detection-id <detection-id>
+
+# View drifted resources
+aws cloudformation get-stack-drift-information \
+  --stack-name data-lake-infrastructure
+</code></pre>
+
+<p>Automated drift detection should run on a schedule. Here is a script you can run via a scheduled Lambda function or a cron job:</p>
+
+<pre><code class="language-python"># drift_detection.sh - Run daily to detect configuration drift
+
+#!/bin/bash
+set -e
+
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+DRIFT_REPORT="drift-reports/drift_${TIMESTAMP}.txt"
+
+echo "=== Drift Detection Report - $(date) ===" > "${DRIFT_REPORT}"
+
+cd /path/to/terraform/configuration
+
+# Initialize Terraform
+terraform init -backend-config="bucket=my-company-terraform-state" \
+              -backend-config="key=data-platform/prod/terraform.tfstate" \
+              -backend-config="region=us-east-1"
+
+# Run plan and capture output
+PLAN_OUTPUT=$(terraform plan -detailed-exitcode 2>&1) || PLAN_EXIT=$?
+
+if [ "${PLAN_EXIT}" -eq 2 ]; then
+  echo "DRIFT DETECTED!" >> "${DRIFT_REPORT}"
+  echo "${PLAN_OUTPUT}" >> "${DRIFT_REPORT}"
+
+  # Send alert via SNS
+  aws sns publish \
+    --topic-arn arn:aws:sns:us-east-1:123456789012:infrastructure-alerts \
+    --subject "Terraform Drift Detected in Production" \
+    --message "Drift was detected in the production data platform. See the report for details."
+
+elif [ "${PLAN_EXIT}" -eq 0 ]; then
+  echo "No drift detected. Infrastructure matches declared state." >> "${DRIFT_REPORT}"
+else
+  echo "ERROR: terraform plan failed with exit code ${PLAN_EXIT}" >> "${DRIFT_REPORT}"
+fi
+
+echo "Report saved to ${DRIFT_REPORT}"
+</code></pre>
+
+<div class="callout warning">
+<div class="callout-title"><span class="callout-key">!</span> Drift Remediation Strategy</div>
+<p>When drift is detected, you have two choices: update the IaC code to match the manual change (adopt the drift), or re-apply the IaC to override the manual change (remediate the drift). The right choice depends on the situation. If the manual change was an emergency fix that should have been in the code, adopt it: update your Terraform configuration to include the change, open a PR, and merge it. If the manual change was unauthorized or incorrect, remediate it: run <code>terraform apply</code> to bring the infrastructure back to the declared state. Never ignore drift -- it only gets worse over time, and unaddressed drift leads to incidents when someone unknowingly relies on an unmanaged configuration.</p>
+</div>
+
+<h3>Infrastructure Testing at Scale</h3>
+
+<p>Unit tests validate syntax and policies. Integration tests validate that your infrastructure actually works. <span class="term-ref">Terratest</span> is a Go library by Gruntwork that provides patterns for writing integration tests against real Terraform deployments. You write a test that applies your Terraform configuration, validates the deployed resources, and then destroys them.</p>
+
+<div class="term-def" data-term="terratest">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Terratest</div>
+    <p class="term-def-desc">A Go library for writing automated tests against real infrastructure. Terratest deploys your Terraform configuration, runs validation checks against the actual AWS resources (can you connect to the database? can you read from the S3 bucket? is the security group blocking the expected ports?), and then tears down the infrastructure. It provides helpers for common AWS operations, SSH connections, HTTP requests, and more.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># terratest/s3_bucket_test.go - Integration test for S3 data lake bucket
+
+package test
+
+import (
+    "testing"
+    "time"
+
+    "github.com/gruntwork-io/terratest/modules/aws"
+    "github.com/gruntwork-io/terratest/modules/terraform"
+    "github.com/stretchr/testify/assert"
+)
+
+func TestS3DataLakeBucket(t *testing.T) {
+    t.Parallel()
+
+    // Setup Terraform options
+    terraformOptions := &terraform.Options{
+        // Path to the Terraform code
+        TerraformDir: "../modules/s3-data-lake-bucket",
+
+        // Variables for the test
+        Vars: map[string]interface{}{
+            "bucket_name":            "test-data-lake-bucket-terratest",
+            "environment":            "test",
+            "enable_lifecycle":       false,  // Skip lifecycle for faster tests
+        },
+    }
+
+    // Clean up resources when the test finishes
+    defer terraform.Destroy(t, terraformOptions)
+
+    // Apply the Terraform configuration
+    terraform.InitAndApply(t, terraformOptions)
+
+    // Validate the S3 bucket was created
+    bucketName := terraform.Output(t, terraformOptions, "bucket_name")
+    region := "us-east-1"
+
+    // Assert the bucket exists
+    aws.AssertS3BucketExists(t, region, bucketName)
+
+    // Assert versioning is enabled
+    versioningStatus := aws.GetS3BucketVersioningStatus(t, region, bucketName)
+    assert.Equal(t, "Enabled", versioningStatus)
+
+    // Assert public access is blocked
+    publicAccessBlock := aws.GetS3BucketPolicyAccessBlock(t, region, bucketName)
+    assert.True(t, publicAccessBlock.BlockPublicAcls)
+    assert.True(t, publicAccessBlock.BlockPublicPolicy)
+    assert.True(t, publicAccessBlock.IgnorePublicAcls)
+    assert.True(t, publicAccessBlock.RestrictPublicBuckets)
+
+    // Assert encryption is enabled
+    encryptionConfig := aws.GetS3BucketEncryptionSettings(t, region, bucketName)
+    assert.Equal(t, "AES256", encryptionConfig.SSEAlgorithm)
+}
+</code></pre>
+
+<pre><code class="language-python"># pytest version of infrastructure testing (Python-friendly)
+# tests/test_infrastructure.py
+
+import boto3
+import pytest
+
+@pytest.fixture(scope="module")
+def s3_client():
+    return boto3.client("s3", region_name="us-east-1")
+
+def test_raw_bucket_exists(s3_client):
+    """Verify the raw data bucket was created and is accessible."""
+    response = s3_client.head_bucket(Bucket="my-company-raw-dev")
+    assert response["ResponseMetadata"]["HTTPStatusCode"] == 200
+
+def test_raw_bucket_versioning_enabled(s3_client):
+    """Verify versioning is enabled on the raw bucket."""
+    response = s3_client.get_bucket_versioning(Bucket="my-company-raw-dev")
+    assert response.get("Status") == "Enabled"
+
+def test_raw_bucket_not_public(s3_client):
+    """Verify the raw bucket blocks all public access."""
+    response = s3_client.get_public_access_block(Bucket="my-company-raw-dev")
+    config = response["PublicAccessBlockConfiguration"]
+    assert config["BlockPublicAcls"] is True
+    assert config["BlockPublicPolicy"] is True
+    assert config["IgnorePublicAcls"] is True
+    assert config["RestrictPublicBuckets"] is True
+
+def test_raw_bucket_encrypted(s3_client):
+    """Verify server-side encryption is enabled."""
+    response = s3_client.get_bucket_encryption(Bucket="my-company-raw-dev")
+    rules = response["ServerSideEncryptionConfiguration"]["Rules"]
+    assert any(
+        rule["ApplyServerSideEncryptionByDefault"]["SSEAlgorithm"] == "AES256"
+        for rule in rules
+    )
+
+def test_emr_cluster_running():
+    """Verify the EMR cluster is in a running state."""
+    emr_client = boto3.client("emr", region_name="us-east-1")
+    response = emr_client.list_clusters(ClusterStates=["WAITING", "RUNNING"])
+    cluster_ids = [c["Id"] for c in response["Clusters"]]
+    assert len(cluster_ids) > 0, "No EMR clusters found in RUNNING or WAITING state"
+</code></pre>
+
+<h3>Multi-Account Data Platform Architecture</h3>
+
+<p>In a production environment, you do not run everything in a single AWS account. Best practice is to use separate accounts for different environments and purposes: a development account, a staging account, a production account, a shared services account, and a security account. <span class="term-ref">AWS Organizations</span> manages these accounts, and <span class="term-ref">AWS Control Tower</span> provides a managed <span class="term-ref">landing zone</span> that sets up the multi-account structure with security guardrails.</p>
+
+<div class="term-def" data-term="landing-zone">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Landing Zone</div>
+    <p class="term-def-desc">A pre-configured, secure multi-account AWS environment that provides a baseline architecture for an organization. A landing zone includes multiple AWS accounts (management, audit, log archive, and workload accounts), organizational units, service control policies, and networking configurations. It is the foundation upon which all workloads are deployed.</p>
+  </div>
+</div>
+
+<div class="term-def" data-term="control-tower">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">AWS Control Tower</div>
+    <p class="term-def-desc">An AWS service that automates the setup of a landing zone, providing a pre-configured multi-account environment with security best practices, audit logging, and guardrails. Control Tower uses AWS Organizations for account management and AWS Config for compliance monitoring. It applies mandatory and optional guardrails (preventive and detective) to ensure accounts comply with organizational policies.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># Multi-account Terraform configuration
+
+# Each environment has its own Terraform configuration
+# in a separate directory with its own state file.
+
+# environments/dev/main.tf
+terraform {
+  backend "s3" {
+    bucket = "my-company-terraform-state"
+    key    = "data-platform/dev/terraform.tfstate"
+    region = "us-east-1"
+  }
+}
+
+provider "aws" {
+  region = "us-east-1"
+
+  # Assume the role in the dev account
+  assume_role {
+    role_arn = "arn:aws:iam::111111111111:role/TerraformExecutionRole"
+  }
+}
+
+# environments/staging/main.tf
+terraform {
+  backend "s3" {
+    bucket = "my-company-terraform-state"
+    key    = "data-platform/staging/terraform.tfstate"
+    region = "us-east-1"
+  }
+}
+
+provider "aws" {
+  region = "us-east-1"
+
+  assume_role {
+    role_arn = "arn:aws:iam::222222222222:role/TerraformExecutionRole"
+  }
+}
+
+# environments/prod/main.tf
+terraform {
+  backend "s3" {
+    bucket = "my-company-terraform-state"
+    key    = "data-platform/prod/terraform.tfstate"
+    region = "us-east-1"
+  }
+}
+
+provider "aws" {
+  region = "us-east-1"
+
+  assume_role {
+    role_arn = "arn:aws:iam::333333333333:role/TerraformExecutionRole"
+  }
+}
+</code></pre>
+
+<p>For multi-account deployments using CloudFormation, Stack Sets are the purpose-built solution:</p>
+
+<pre><code class="language-python"># Deploy a CloudFormation stack set across multiple accounts
+
+# Create the stack set (once)
+aws cloudformation create-stack-set \
+  --stack-set-name data-platform-iam-roles \
+  --template-body file://iam-roles.yaml \
+  --description "IAM roles for the data platform"
+
+# Deploy to specific accounts
+aws cloudformation create-stack-instances \
+  --stack-set-name data-platform-iam-roles \
+  --accounts 111111111111 222222222222 333333333333 \
+  --regions us-east-1
+
+# Check deployment status
+aws cloudformation list-stack-instances \
+  --stack-set-name data-platform-iam-roles
+</code></pre>
+
+<h3>Blue/Green Infrastructure Deployments</h3>
+
+<p>When you update your data pipeline infrastructure -- changing EMR instance types, updating security group rules, modifying IAM policies -- you need a strategy that avoids downtime. Blue/green infrastructure deployments maintain two identical environments: the "blue" environment is currently serving traffic, and the "green" environment is the updated version. You switch traffic from blue to green after validating that green works correctly.</p>
+
+<pre><code class="language-python"># Blue/green deployment with Terraform
+
+# blue-green/main.tf
+
+variable "active_environment" {
+  type    = string
+  default = "blue"  # Switch to "green" after validation
+}
+
+module "blue" {
+  source = "./modules/data-platform"
+
+  environment = "blue"
+  # Current production configuration
+  emr_core_instance_type = "m5.2xlarge"
+  emr_core_instance_count = 5
+}
+
+module "green" {
+  source = "./modules/data-platform"
+
+  environment = "green"
+  # Updated configuration to test
+  emr_core_instance_type = "m5.4xlarge"
+  emr_core_instance_count = 8
+}
+
+# The active environment is determined by the variable
+# MWAA Airflow environment variables point to the active environment
+resource "aws_mwaa_environment" "orchestration" {
+  name = "data-platform-airflow"
+
+  environment_variables = {
+    ACTIVE_ENVIRONMENT = var.active_environment == "blue" ? module.blue.bucket_names : module.green.bucket_names
+    ACTIVE_EMR_CLUSTER = var.active_environment == "blue" ? module.blue.emr_cluster_id : module.green.emr_cluster_id
+  }
+}
+
+# To switch from blue to green:
+# 1. Deploy green alongside blue
+# 2. Run validation tests against green
+# 3. Update active_environment = "green" in tfvars
+# 4. terraform apply (switches the Airflow pointers)
+# 5. Monitor for 24 hours
+# 6. Destroy blue with terraform destroy -target=module.blue
+</code></pre>
+
+<h3>Cost Estimation in IaC</h3>
+
+<p>One of the most valuable capabilities of IaC is the ability to estimate costs before you apply changes. <span class="term-ref">Infracost</span> is an open-source tool that reads your Terraform code and generates a cost breakdown, showing you how much each resource will cost per month before you create it.</p>
+
+<div class="term-def" data-term="infracost">
+  <div class="term-def-icon">D</div>
+  <div class="term-def-body">
+    <div class="term-def-term">Infracost</div>
+    <p class="term-def-desc">An open-source tool that estimates cloud costs for Terraform projects by analyzing resource configurations and looking up pricing from AWS, Azure, and GCP price lists. Infracost shows the monthly cost of each resource, the total cost change compared to the current state, and can post cost estimates as pull request comments to help teams make informed decisions before infrastructure is created.</p>
+  </div>
+</div>
+
+<pre><code class="language-python"># Install Infracost
+brew install infracost
+infracost auth login
+
+# Generate a cost estimate for your Terraform configuration
+cd /path/to/terraform/project
+infracost breakdown --path=. --terraform-plan-flags="-out=tfplan"
+
+# Example output:
+# Name                            Monthly Qty  Unit        Monthly Cost
+# aws_emr_cluster.data_pipeline
+#   EC2 instance (m5.4xlarge)           730     hours           $1,095.00
+#   EMR surcharge (m5.4xlarge)          730     hours             $273.75
+#   EBS storage (500 GB)                  1     GB                 $50.00
+# aws_mwaa_environment.orchestration
+#   MWAA environment (small)           730     hours             $378.00
+# module.raw_bucket
+#   S3 storage (first 50 TB)            50     GB                  $1.15
+# module.curated_bucket
+#   S3 storage (first 50 TB)           100     GB                  $2.30
+# OVERALL TOTAL                                                  $1,800.20
+
+# Post a cost estimate as a pull request comment
+infracost diff --path=. --terraform-plan-flags="-out=tfplan" \
+  --format=json | infracost comment github \
+  --repo=my-org/my-repo --pull-request=123 \
+  --behavior=update
+
+# In CI: break the build if cost exceeds a threshold
+infracost breakdown --path=. --terraform-plan-flags="-out=tfplan" \
+  --threshold=500  # Fail if monthly cost exceeds $500
+</code></pre>
+
+<div class="callout tip">
+<div class="callout-title"><span class="callout-key">&#8594;</span> Cost Estimation in Code Review</div>
+<p>Infracost is most powerful when integrated into your CI/CD pipeline. Every pull request that modifies Terraform code gets an automated cost comment: "This change increases monthly costs by $234/month" or "This change saves $156/month by switching from on-demand to spot instances." This makes cost a first-class consideration in code review, not an afterthought discovered in the monthly billing report. Teams that adopt this practice typically reduce their AWS spend by 15-25% because engineers become aware of the cost implications of their infrastructure choices.</p>
+</div>
+
+<h3>GitOps for Data Infrastructure</h3>
+
+<p>GitOps extends the IaC model by making Git the single source of truth for both the desired state and the operational state of your infrastructure. In a GitOps model, you declare your infrastructure in Git, and an automated agent continuously ensures that the real infrastructure matches the Git state. If drift occurs, the agent reconciles it automatically.</p>
+
+<p>While GitOps tools like ArgoCD and Flux are primarily used for Kubernetes, the same principles apply to data infrastructure. The key idea is that your Terraform or CloudFormation code in Git is not just a blueprint -- it is the authoritative declaration of what should exist, and an automated process continuously enforces that declaration.</p>
+
+<pre><code class="language-python"># GitOps workflow for data infrastructure
+
+# 1. Engineer opens a PR to modify Terraform code
+# 2. CI runs: validate, plan, Checkov, Infracost
+# 3. Reviewer approves the PR
+# 4. PR is merged to main
+# 5. CD pipeline runs: terraform apply
+# 6. A separate reconciliation loop (scheduled every 6 hours) runs:
+#    - terraform plan -detailed-exitcode
+#    - If exit code is 2 (drift detected), automatically apply
+#    - If the drift cannot be auto-remediated, send an alert
+
+# Scheduled reconciliation script (runs via CloudWatch Events / EventBridge)
+#!/bin/bash
+set -e
+
+cd /path/to/terraform
+git pull origin main  # Always use latest code from main
+
+terraform init
+CHANGES=$(terraform plan -detailed-exitcode 2>&1) || EXIT_CODE=$?
+
+if [ "$EXIT_CODE" -eq 2 ]; then
+  echo "Drift detected. Auto-remediating..."
+  terraform apply -auto-approve
+
+  # Log the reconciliation
+  aws cloudwatch put-metric-data \
+    --namespace "Infrastructure/GitOps" \
+    --metric-data "MetricName=DriftRemediated,Value=1"
+fi
+
+if [ "$EXIT_CODE" -eq 1 ]; then
+  echo "Error during drift detection. Alerting..."
+  aws sns publish \
+    --topic-arn arn:aws:sns:us-east-1:123456789012:infrastructure-alerts \
+    --subject "GitOps Drift Detection Error" \
+    --message "Terraform plan failed during reconciliation. Manual intervention required."
+fi
+</code></pre>
+
+<div class="decision-framework">
+<h3>When to Use Terraform vs CloudFormation vs CDK vs Pulumi</h3>
+<p>Use <strong>Terraform</strong> when:</p>
+<ul>
+<li>You need multi-cloud or multi-service support (AWS + Snowflake + Datadog + GitHub).</li>
+<li>Your team prefers a declarative, purpose-built configuration language (HCL).</li>
+<li>You want the largest ecosystem of modules, providers, and community resources.</li>
+<li>You need detailed plan output that shows exactly what will change before you apply.</li>
+</ul>
+<p>Use <strong>CloudFormation</strong> when:</p>
+<ul>
+<li>You are AWS-only and your organization mandates AWS-native tooling.</li>
+<li>You need Stack Sets for multi-account deployment with AWS Organizations integration.</li>
+<li>You want automatic rollback on failure without additional configuration.</li>
+<li>Security policies restrict third-party IaC tools.</li>
+</ul>
+<p>Use <strong>AWS CDK</strong> (Cloud Development Kit) when:</p>
+<ul>
+<li>Your team is composed primarily of software engineers who prefer writing real programming languages (TypeScript, Python, Java) over declarative configuration languages.</li>
+<li>You need conditional logic, loops, and abstractions that are awkward in HCL or YAML.</li>
+<li>You want to write infrastructure unit tests in the same language as your infrastructure code.</li>
+<li>CDK synthesizes to CloudFormation, so you get CloudFormation's native AWS integration with a developer-friendly language.</li>
+</ul>
+<p>Use <strong>Pulumi</strong> when:</p>
+<ul>
+<li>You want to write infrastructure in general-purpose programming languages (Python, Go, TypeScript, C#) without being limited to CloudFormation's feature set.</li>
+<li>You need to share logic between infrastructure code and application code (e.g., a Python data engineering team writes both PySpark jobs and the infrastructure that runs them in Python).</li>
+<li>You want a state management model that does not require a separate state file (Pulumi offers managed state as a service).</li>
+</ul>
+<p><strong>Key trade-offs:</strong> Terraform has the broadest adoption and largest community. CloudFormation has the deepest AWS integration. CDK offers the best developer experience for teams already writing code. Pulumi offers the most flexibility in language choice and does not synthesize to CloudFormation. For most data engineering teams starting out, Terraform is the safest choice because of its ecosystem, documentation, and community support.</p>
+</div>
+
+</section>
+
+<div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">What are the key differences between Terraform and CloudFormation?</p>
+<p class="qa-answer">Terraform and CloudFormation are both infrastructure-as-code tools but differ in several important ways: (1) Provider support — Terraform supports AWS, GCP, Azure, and 3,000+ providers (Datadog, Snowflake, Databricks) while CloudFormation is AWS-only. (2) State management — Terraform uses a state file (terraform.tfstate) that you must store remotely in S3 with DynamoDB locking; CloudFormation manages state internally in AWS with no state file to manage or corrupt. (3) Language — Terraform uses HCL (HashiCorp Configuration Language), a declarative DSL with loops, conditionals, and modules; CloudFormation uses YAML/JSON with intrinsic functions (Fn::If, Fn::ForEach) that are less readable. (4) Drift detection — CloudFormation has built-in drift detection that compares stack resources to the template; Terraform has terraform plan which shows drift but requires running it manually or in CI. (5) Rollback — CloudFormation rolls back failed deployments automatically (by default); Terraform does not auto-rollback — if apply fails halfway, you must manually fix or run terraform apply again. (6) CDK — AWS CDK lets you write infrastructure in Python/TypeScript/Java that synthesizes to CloudFormation; Terraform CDK (cdktf) does the same for Terraform. (7) Community — Terraform has the Terraform Registry with thousands of community modules; CloudFormation has the AWS Quick Starts and third-party templates but a smaller ecosystem. For data engineering teams using only AWS, both work well. For multi-cloud or teams using SaaS tools like Snowflake and Databricks, Terraform is the practical choice.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">Why is remote state important, and how do I configure it securely?</p>
+<p class="qa-answer">Remote state is critical because: (1) Collaboration — without remote state, team members cannot share infrastructure state, leading to conflicts and resource drift. (2) Locking — concurrent terraform apply runs can corrupt the state file; remote backends with locking (DynamoDB for S3, native locking for other backends) prevent this. (3) Security — state files contain sensitive values (database passwords, API keys) in plain text; storing them locally risks exposure. (4) CI/CD — automated pipelines need a centralized state location. To configure securely for AWS: (1) Create a dedicated S3 bucket with versioning enabled, server-side encryption (SSE-KMS), and a bucket policy that denies non-SSL requests. (2) Create a DynamoDB table named terraform-lock with a primary key LockID for state locking. (3) Configure the backend in your Terraform code: terraform { backend "s3" { bucket = "my-tf-state", key = "data-infra/terraform.tfstate", region = "us-east-1", dynamodb_table = "terraform-lock", encrypt = true } }. (4) Use separate state files per environment (dev/staging/prod) and per component (network, data-platform, monitoring) — do not put everything in one state file. (5) Enable S3 bucket logging to audit who accesses state. (6) Restrict S3 bucket access to only the CI/CD role and senior engineers. (7) Use terraform state rm and terraform import carefully — they modify state without modifying resources. (8) Never commit terraform.tfstate to Git — add it to .gitignore.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How should I use Terraform modules to organize data infrastructure?</p>
+<p class="qa-answer">Modules are the primary way to organize and reuse Terraform code. Structure your data infrastructure with a module hierarchy: (1) Root module — the top-level directory that composes modules and passes variables. (2) Reusable modules — one per logical component, stored in a separate Git repo or the Terraform Registry. Example structure: modules/vpc/ (VPC, subnets, NACLs, endpoints), modules/emr-cluster/ (EMR with auto-scaling policies, security groups, IAM roles), modules/glue-jobs/ (Glue job definitions, triggers, crawlers), modules/redshift/ (Redshift Serverless or provisioned with parameter groups, VPC config), modules/monitoring/ (CloudWatch dashboards, alarms, SNS topics). (3) Each module should have variables.tf (inputs with descriptions and defaults), outputs.tf (exported values), main.tf (resource definitions), and versions.tf (provider version constraints). (4) Version your modules — use Git tags and reference them as source = "git::https://github.com/org/tf-modules.git//emr-cluster?ref=v2.1.0". (5) Use composition: a "data-platform" module composes the VPC, EMR, Glue, and monitoring modules together with environment-specific variable files (dev.tfvars, prod.tfvars). (6) Use terraform module pull and terraform module to inspect module sources. (7) Test modules with terratest (Go-based integration testing) or terraform plan assertions in CI.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do I implement CI/CD for infrastructure code?</p>
+<p class="qa-answer">Infrastructure CI/CD follows the same principles as application CI/CD but with critical safety differences: (1) CI pipeline (on pull request) — run terraform fmt -check (formatting), tflint (linting for security and best practices), checkov or tfsec (security scanning — detect publicly accessible S3 buckets, unencrypted resources, overly permissive IAM policies), terraform init -backend=false, terraform validate, and terraform plan -out=tfplan. Post the plan output as a PR comment so reviewers can see the exact changes. (2) CD pipeline (on merge to main) — run terraform plan, require manual approval for production (GitHub Environments with required reviewers), then terraform apply -auto-approve. (3) Use separate state files per environment and per component so a change to the VPC module does not require re-applying the entire data platform. (4) Implement plan-only runs on a schedule (daily) to detect configuration drift — if the plan shows changes you did not make, someone modified resources outside Terraform. (5) Use Terraform workspaces or directory-based environments (envs/dev/, envs/staging/, envs/prod/) with different variable files. (6) Pin provider versions: required_providers { aws = { source = "hashicorp/aws", version = "~> 5.0" } } to avoid breaking changes. (7) Use Atlantis or Terraform Cloud for team-based workflows with plan/apply via Git comments. (8) Always run terraform plan before apply — never apply blindly, even in dev.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is policy as code, and how does it prevent infrastructure misconfigurations?</p>
+<p class="qa-answer">Policy as code defines security, compliance, and governance rules as machine-readable policies that are enforced automatically in the CI/CD pipeline. For Terraform on AWS, use these tools: (1) Checkov (Bridgecrew) — scans Terraform HCL files for 1,000+ built-in checks (CKV_AWS_18: S3 bucket has ACL allowing public access, CKV_AWS_7: S3 bucket has versioning, CKV_AWS_79: EMR cluster has security configuration). Run in CI: checkov -d . --framework terraform --soft-fail (warn) or --hard-fail (block). (2) tfsec — similar to Checkov but Terraform-specific, faster execution, with severity levels (critical, high, medium, low). (3) OPA (Open Policy Agent) with Rego — write custom policies for organization-specific rules (e.g., "all S3 buckets must have a tag team", "no t3.nano instances for production", "all EMR clusters must use encrypted EBS volumes"). (4) AWS Config rules — deploy Conformance Packs that check running resources against compliance standards (CIS, PCI-DSS). (5) Sentinel (Terraform Enterprise/Cloud) — policy-as-code framework built into Terraform Cloud that blocks plans that violate policies. Implementation: run Checkov/tfsec in CI on every PR with --soft-fail initially (warning only), then transition to --hard-fail once the team has fixed existing violations. Write custom OPA/Rego policies for rules not covered by built-in checks. Track policy violations over time to measure improvement. Integrate AWS Config with Security Hub for a unified compliance dashboard.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do I detect and handle configuration drift?</p>
+<p class="qa-answer">Configuration drift occurs when the actual state of infrastructure diverges from what Terraform (or CloudFormation) defines. Drift can come from: manual console changes, emergency hotfixes, external tools modifying resources, or AWS auto-scaling. Detection methods: (1) Terraform plan — run terraform plan on a schedule (daily via CI) and compare the output. If the plan shows changes you did not make, drift has occurred. Use terraform plan -detailed-exitcode which returns exit code 2 when changes are needed. (2) AWS Config — enable AWS Config rules like s3-bucket-server-side-encryption-enabled, emr-master-no-public-ip, required-tags. Config continuously monitors resource compliance and records configuration changes. (3) CloudFormation drift detection — for each stack, run aws cloudformation detect-stack-drift which compares actual resource configurations to the template. (4) Manual detection — console changes often leave a CloudTrail audit trail; search for API calls made outside your CI/CD pipeline. Handling drift: (1) If the drift is intentional (emergency fix), update the Terraform code to match the new state, then run terraform apply to sync. (2) If the drift is unintentional, run terraform apply to bring resources back to the defined state. (3) Prevention: use IAM policies to deny direct console modifications for resources managed by Terraform (tag-based: deny actions on resources with tag ManagedBy=Terraform unless assumed by the CI/CD role). (4) Use SCPs (Service Control Policies) in AWS Organizations to block actions that commonly cause drift (like disabling encryption or making S3 buckets public).</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How should I structure a multi-account AWS data platform?</p>
+<p class="qa-answer">A multi-account strategy isolates environments, limits blast radius, and enforces billing boundaries. Recommended account structure: (1) Management account — AWS Organizations root, SCPs, billing. (2) Security account — CloudTrail logs, Config aggregator, GuardDuty administrator, IAM Access Analyzer. (3) Network account — Transit Gateway, VPC peering, central VPC endpoints, Route 53 Resolver. (4) Data platform dev — dev VPC, dev S3 buckets, dev EMR/Glue/Redshift. (5) Data platform staging — mirrors production at smaller scale. (6) Data platform prod — production VPC, production S3 buckets, production workloads. (7) Data account (optional) — centralized data lake S3 buckets with cross-account access via Lake Formation. Implementation: use AWS Organizations with Organizational Units (OUs) and Service Control Policies (SCPs). Apply an SCP to the prod OU that denies disabling CloudTrail, denies making S3 buckets public, and denies creating resources in unauthorized Regions. Use AWS SSO (IAM Identity Center) with permission sets for access — no IAM users in child accounts. For Terraform, use a separate state file per account/component combination and assume cross-account IAM roles (sts:AssumeRole) for deployment. Share VPCs using AWS Resource Access Manager (RAM). Centralize logging: all accounts forward CloudTrail and Config logs to the security account's S3 bucket with bucket policies that deny deletion. Use Control Tower for automated account provisioning and guardrails if you want a managed solution.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do I manage secrets in infrastructure code?</p>
+<p class="qa-answer">Never store secrets (passwords, API keys, certificates) in Terraform code, state files, or Git repositories. Instead: (1) Use AWS Secrets Manager for application secrets — store database credentials, API keys, and tokens as secrets. Reference them in Terraform using data "aws_secretsmanager_secret_version" and pass the ARN (not the value) to resources. (2) Use AWS Systems Manager Parameter Store for configuration values that are sensitive but not full secrets — use SecureString type with KMS encryption for passwords, String type for non-sensitive config. (3) In Terraform, use the random_password resource to generate passwords and store them directly in Secrets Manager: resource "aws_secretsmanager_secret" "db_password" { name = "data-platform/db-password" } combined with resource "aws_secretsmanager_secret_version" that references random_password.result. This way the password never appears in code and is managed by Secrets Manager. (4) For database auto-credentials, use RDS manage_master_user_password = true which stores the password in Secrets Manager automatically. (5) In CI/CD, use OIDC (OpenID Connect) instead of long-lived AWS access keys — GitHub Actions assumes an IAM role via OIDC with no stored credentials. (6) Use terraform-sensitive variable marking: variable "db_password" { sensitive = true } to prevent values from appearing in plan output. (7) Scan Git history for leaked secrets with tools like git-secrets, truffleHog, or gitleaks in pre-commit hooks and CI. (8) Rotate secrets regularly — use Secrets Manager automatic rotation with Lambda rotation functions on a 30-day schedule for database credentials.</p>
+</div>
+</div>
+
+<section class="resources">
+<h2>Top 10 Resources</h2>
+
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>#</th><th>Resource</th><th>URL</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>Terraform Documentation</td><td><a href="https://developer.hashicorp.com/terraform/docs" target="_blank" rel="noopener">developer.hashicorp.com/terraform/docs</a></td></tr>
+<tr><td>2</td><td>AWS CloudFormation Documentation</td><td><a href="https://docs.aws.amazon.com/cloudformation/" target="_blank" rel="noopener">docs.aws.amazon.com/cloudformation</a></td></tr>
+<tr><td>3</td><td>Terraform AWS Provider</td><td><a href="https://registry.terraform.io/providers/hashicorp/aws/" target="_blank" rel="noopener">registry.terraform.io/providers/hashicorp/aws</a></td></tr>
+<tr><td>4</td><td>AWS CDK Documentation</td><td><a href="https://docs.aws.amazon.com/cdk/" target="_blank" rel="noopener">docs.aws.amazon.com/cdk</a></td></tr>
+<tr><td>5</td><td>Checkov - Policy as Code for IaC</td><td><a href="https://www.checkov.io/" target="_blank" rel="noopener">checkov.io</a></td></tr>
+<tr><td>6</td><td>Infracost - Cloud Cost Estimation</td><td><a href="https://www.infracost.io/" target="_blank" rel="noopener">infracost.io</a></td></tr>
+<tr><td>7</td><td>Terratest - Infrastructure Testing</td><td><a href="https://terratest.gruntwork.io/" target="_blank" rel="noopener">terratest.gruntwork.io</a></td></tr>
+<tr><td>8</td><td>AWS IaC Best Practices Blog</td><td><a href="https://aws.amazon.com/blogs/enterprise-strategy/infrastructure-as-code-aws/" target="_blank" rel="noopener">aws.amazon.com/blogs/enterprise-strategy</a></td></tr>
+<tr><td>9</td><td>Terraform Best Practices Guide</td><td><a href="https://www.terraform-best-practices.com/" target="_blank" rel="noopener">terraform-best-practices.com</a></td></tr>
+<tr><td>10</td><td>CloudFormation Best Practices</td><td><a href="https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/best-practices.html" target="_blank" rel="noopener">docs.aws.amazon.com/.../best-practices</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<nav class="chapter-nav">
+<a href="ch08-serverless-managed.html" class="chapter-nav-prev">
+  <span class="chapter-nav-label">Previous</span>
+  <span class="chapter-nav-title">Serverless &amp; Managed Services</span>
+</a>
+<a href="ch10-projects.html" class="chapter-nav-next">
+  <span class="chapter-nav-label">Next</span>
+  <span class="chapter-nav-title">Projects &amp; Decision Frameworks</span>
+</a>
+</nav>
+
+</div>
+</main>
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="ch08-serverless-managed.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="ch10-projects.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+<script src="../js/navigation.js"></script>
+</body>
+</html>

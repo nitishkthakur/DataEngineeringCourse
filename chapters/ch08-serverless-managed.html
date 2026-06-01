@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Serverless & Managed Data Services — Cloud Data Engineering with AWS</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700;9..144,900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Mobile reading progress bar -->
+  <div class="mobile-progress"><div class="mobile-progress-fill"></div></div>
+
+<button class="sidebar-toggle" aria-label="Toggle navigation">&#9776;</button>
+<div class="sidebar-overlay"></div>
+<nav class="sidebar">
+  <div class="sidebar-header">
+    <a href="../index.html" class="sidebar-logo">
+      <div class="sidebar-logo-icon">DE</div>
+      <div class="sidebar-logo-text">Cloud Data Engineering<small>with AWS</small></div>
+    </a>
+  </div>
+  <div class="sidebar-nav">
+    <div class="sidebar-section-label">Course</div>
+    <a href="../index.html" class="sidebar-link"><span class="sidebar-link-number">i</span>Overview</a>
+    <div class="sidebar-section-label">Chapters</div>
+    <a href="ch01-cloud-fundamentals.html" class="sidebar-link"><span class="sidebar-link-number">1</span>Cloud Fundamentals</a>
+    <a href="ch02-cloud-storage.html" class="sidebar-link"><span class="sidebar-link-number">2</span>AWS Storage — S3 & Data Formats</a>
+    <a href="ch03-compute-services.html" class="sidebar-link"><span class="sidebar-link-number">3</span>Compute — EC2, EMR & Scaling</a>
+    <a href="ch04-pyspark-cloud.html" class="sidebar-link"><span class="sidebar-link-number">4</span>PySpark on AWS</a>
+    <a href="ch05-data-lakes-lakehouse.html" class="sidebar-link"><span class="sidebar-link-number">5</span>Data Lakes, Lakehouse & Dremio</a>
+    <a href="ch06-networking-security.html" class="sidebar-link"><span class="sidebar-link-number">6</span>Networking, VPC & Security</a>
+    <a href="ch07-pipeline-orchestration.html" class="sidebar-link"><span class="sidebar-link-number">7</span>Pipeline Orchestration</a>
+    <a href="ch08-serverless-managed.html" class="sidebar-link active"><span class="sidebar-link-number">8</span>Serverless & Managed Services</a>
+    <a href="ch09-infrastructure-as-code.html" class="sidebar-link"><span class="sidebar-link-number">9</span>Infrastructure as Code</a>
+    <a href="ch10-projects.html" class="sidebar-link"><span class="sidebar-link-number">10</span>Projects & Decision Frameworks</a>
+  </div>
+  <div class="sidebar-progress">
+    <div class="sidebar-progress-label">Course progress</div>
+    <div class="sidebar-progress-bar"><div class="sidebar-progress-fill" style="width: 80%"></div></div>
+  </div>
+</nav>
+<main class="main-content">
+<div class="content-wrapper">
+
+<div class="chapter-number">Chapter 8</div>
+<h1>Serverless &amp; Managed Data Services</h1>
+<p class="chapter-subtitle">Focus on your data, not your servers: AWS services that eliminate infrastructure management</p>
+
+<div class="difficulty-section beginner">
+  <span class="difficulty-badge beginner">Beginner</span>
+
+  <h2>What Does "Serverless" Mean?</h2>
+
+  <p>Imagine you need to travel across town. You have two options. Option one: rent a car. You pick it up, you fuel it, you maintain it, you find parking, and you pay for the entire day even if you only drive for twenty minutes. Option two: take an Uber. You request a ride, it arrives, you get to your destination, and you pay only for the distance traveled. Someone else maintains the car, fuels it, and insures it. You focus entirely on your destination.</p>
+
+  <p>That is the difference between provisioned compute and serverless. With provisioned compute (EC2, EMR), you rent servers. You choose the instance type, you start them, you stop them, you patch the operating system, you monitor disk space, and you pay for every hour they are running whether you use them or not. With serverless, you write code or define a query, and AWS runs it. You never see a server, you never patch an operating system, and you pay only for what you actually use.</p>
+
+  <div class="term-def" data-term="serverless">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Serverless</div>
+      <p class="term-def-desc">A cloud computing model where the cloud provider manages the servers, operating systems, runtime, and scaling automatically. You deploy code or define queries, and the provider handles all infrastructure. You pay only for the compute time or queries you consume, with zero cost when idle. "Serverless" does not mean there are no servers; it means you do not manage them. Servers exist, but they are invisible to you.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="managed-service">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Managed Service</div>
+      <p class="term-def-desc">A cloud service where AWS handles the operational burden: installation, configuration, patching, backups, scaling, and high availability. You consume the service through APIs or interfaces and focus on your data and logic. Managed services reduce operational overhead but offer less customization than self-managed alternatives. Examples: Amazon RDS (managed database), Amazon EMR (managed Spark), Amazon Redshift (managed data warehouse).</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="provisioning">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Provisioning</div>
+      <p class="term-def-desc">The process of setting up and configuring cloud resources before they can be used. Provisioning includes choosing instance types, allocating storage, configuring networking, setting up security groups, and installing software. With serverless services, provisioning is minimal or automatic. With provisioned services like EC2, provisioning is a significant operational step that requires planning and ongoing management.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="cold-start">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Cold Start</div>
+      <p class="term-def-desc">The initialization delay that occurs when a serverless function (like Lambda) is invoked for the first time or after a period of inactivity. The cloud provider must allocate compute resources, load the runtime, and execute your initialization code before the function can process the request. Cold starts typically add 100ms to several seconds of latency. Subsequent invocations reuse the warm container and are much faster. This matters for latency-sensitive applications but is irrelevant for batch data processing.</p>
+    </div>
+  </div>
+
+  <div class="key-concept">
+    <h3>Serverless Does Not Mean "No Servers"</h3>
+    <p>The name "serverless" is misleading. Servers absolutely exist behind the scenes. When you run an Athena query, AWS spins up Presto/Trino clusters to execute it. When you run a Lambda function, AWS provisions a container on an EC2 instance. The difference is that <em>you never see, manage, or pay for idle servers</em>. AWS handles the server lifecycle. You interact with a clean API, and the servers are an implementation detail. Think of it as "servers are not your problem."</p>
+  </div>
+
+  <h2>Amazon Athena: Query S3 Data with SQL</h2>
+
+  <div class="term-def" data-term="amazon-athena">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon Athena</div>
+      <p class="term-def-desc">A serverless interactive query service that lets you analyze data directly in Amazon S3 using standard SQL. Under the hood, Athena uses Presto (and Trino in newer versions) as its query engine. You do not need to load data into a database; you point Athena at your S3 data, define a table schema in the Glue Data Catalog, and run SQL queries. You pay $5.00 per terabyte of data scanned. Athena is ideal for ad-hoc analysis, data exploration, and querying data lake files.</p>
+    </div>
+  </div>
+
+  <p>If you know Dremio, you already understand Athena conceptually. Both let you query data where it lives (in S3 or other object stores) using SQL, without moving it into a separate database. The key differences: Athena is fully managed by AWS with no infrastructure to configure, while Dremio offers more control over reflection management, acceleration, and query optimization. Both use Trino/Presto under the hood. Athena is AWS-native; Dremio is cloud-agnostic.</p>
+
+  <h3>Running Your First Athena Query</h3>
+
+  <p>Here is a step-by-step walkthrough of querying a CSV file in S3 with Athena.</p>
+
+  <p><strong>Step 1:</strong> Upload your data to S3. For this example, assume you have a CSV file at <code>s3://my-data-lake/sales/2024/01/sales.csv</code>.</p>
+
+  <p><strong>Step 2:</strong> Define a table in Athena. You can do this through the Athena console or programmatically:</p>
+
+  <pre><code class="language-sql">-- Create a database for your data lake queries
+CREATE DATABASE IF NOT EXISTS data_lake;
+
+-- Define an external table pointing to S3 CSV data
+CREATE EXTERNAL TABLE IF NOT EXISTS data_lake.sales (
+    sale_id       INT,
+    product_name  STRING,
+    amount        DOUBLE,
+    sale_date     DATE,
+    region        STRING
+)
+ROW FORMAT SERDE 'org.apache.hadoop.hive.serde2.OpenCSVSerde'
+WITH SERDEPROPERTIES (
+    'separatorChar' = ',',
+    'quoteChar' = '"',
+    'escapeChar' = '\\'
+)
+STORED AS TEXTFILE
+LOCATION 's3://my-data-lake/sales/';</code></pre>
+
+  <p><strong>Step 3:</strong> Run a query. Athena reads the CSV files in the specified S3 location and returns results.</p>
+
+  <pre><code class="language-sql">-- Query sales data directly from S3
+SELECT
+    region,
+    COUNT(*) AS total_sales,
+    SUM(amount) AS total_revenue,
+    AVG(amount) AS avg_sale_amount
+FROM data_lake.sales
+WHERE sale_date BETWEEN DATE '2024-01-01' AND DATE '2024-01-31'
+GROUP BY region
+ORDER BY total_revenue DESC;</code></pre>
+
+  <p><strong>Athena Pricing.</strong> You pay $5.00 per terabyte of data scanned by your query. If your query scans 100 GB, it costs $0.50. If it scans 10 GB, it costs $0.05. This means the cost of an Athena query depends entirely on how much data the query engine reads, not on how long the query takes or how much data it returns. This is why partitioning and columnar formats are so important for Athena cost optimization (covered in the Intermediate section).</p>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>Before running an expensive Athena query on a large dataset, estimate the cost. In the Athena console, you can see the estimated data scan size before running. Also, run your query with <code>LIMIT</code> first to verify the logic, then remove the limit for the full run. A query that scans 5 TB of unpartitioned data costs $25 per run; the same query on partitioned Parquet data might scan only 50 GB and cost $0.25.</p>
+  </div>
+
+  <h2>AWS Glue: Serverless ETL and Data Catalog</h2>
+
+  <div class="term-def" data-term="aws-glue">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Glue</div>
+      <p class="term-def-desc">A serverless data integration service that makes it easy to discover, prepare, and combine data for analytics, machine learning, and application development. Glue has three main components: the Data Catalog (a metadata repository), ETL jobs (PySpark or Python scripts that transform data), and Crawlers (automated schema discovery). Glue runs your ETL code without you provisioning or managing any Spark clusters.</p>
+    </div>
+  </div>
+
+  <p>AWS Glue is how most data engineers run PySpark in AWS without managing EMR clusters. You write a PySpark script, upload it to Glue, and Glue runs it on a managed Spark cluster that AWS provisions, scales, and tears down automatically. You pay per second of runtime with a 1-minute minimum.</p>
+
+  <div class="term-def" data-term="glue-crawler">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Glue Crawler</div>
+      <p class="term-def-desc">An automated process that scans your data sources (S3 buckets, databases, etc.), infers the schema, and creates or updates table definitions in the Glue Data Catalog. You point a crawler at an S3 path, and it reads a sample of files to determine column names, data types, and partition keys. Crawlers run on a schedule or on demand. They eliminate the need to manually define table schemas for every dataset in your data lake.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="glue-data-catalog">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Glue Data Catalog</div>
+      <p class="term-def-desc">A centralized metadata repository that stores table definitions, column schemas, partition locations, and connection information for your data sources. The Data Catalog is compatible with the Hive Metastore, so any tool that uses Hive (Spark, Presto, Trino, Athena, Redshift Spectrum) can read from it. Think of it as the card catalog in a library: it tells you what data exists, where it lives, and what format it is in, without you having to look at the actual data files.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="glue-etl-job">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Glue ETL Job</div>
+      <p class="term-def-desc">A serverless Spark or Python process that reads data from a source, transforms it, and writes to a target. Glue ETL jobs can use PySpark (for large-scale distributed processing), Python Shell (for lightweight single-node processing), or Ray (for Python-native distributed processing). AWS provisions the compute, runs your script, and tears it down when the job completes. You pay per data processing unit (DPU) per second.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="job-bookmark">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Job Bookmark</div>
+      <p class="term-def-desc">A Glue feature that tracks which data has already been processed by an ETL job. When a job runs with bookmarks enabled, Glue remembers which files or partitions it processed in the previous run and only processes new or changed data on the next run. This makes incremental processing simple: you do not need to manually track which data you have already processed. Bookmarks work with S3 sources, JDBC sources, and DynamoDB.</p>
+    </div>
+  </div>
+
+  <h3>A Simple Glue PySpark ETL Job</h3>
+
+  <p>Here is a Glue ETL job that reads raw CSV data from S3, cleans it, and writes it as partitioned Parquet to the Silver layer. This is the kind of job that replaces what you would otherwise do on an EMR cluster.</p>
+
+  <pre><code class="language-python">"""
+AWS Glue ETL Job: Transform raw sales CSV to curated Parquet.
+Reads from Bronze (raw) layer, cleans data, writes to Silver layer.
+"""
+import sys
+from awsglue.transforms import *
+from awsglue.utils import getResolvedOptions
+from awsglue.context import GlueContext
+from awsglue.job import Job
+from pyspark.context import SparkContext
+from pyspark.sql import functions as F
+
+# Parse job arguments (passed by Glue when the job runs)
+args = getResolvedOptions(sys.argv, [
+    "JOB_NAME",
+    "source_database",
+    "source_table",
+    "target_s3_path",
+    "partition_date",
+])
+
+# Initialize Glue context (wraps SparkContext)
+sc = SparkContext()
+glueContext = GlueContext(sc)
+spark = glueContext.spark_session
+
+job = Job(glueContext)
+job.init(args["JOB_NAME"], args)
+
+# Read from Glue Data Catalog (Bronze layer)
+source_dyf = glueContext.create_dynamic_frame.from_catalog(
+    database=args["source_database"],
+    table_name=args["source_table"],
+    push_down_predicate=f"date = '{args['partition_date']}'",  # Partition pruning
+    additional_options={"useCatalogSchema": True},
+)
+
+# Convert to Spark DataFrame for richer transformation API
+df = source_dyf.toDF()
+
+# Data cleaning transformations
+cleaned_df = (
+    df
+    # Remove duplicate records
+    .dropDuplicates(["sale_id"])
+    # Filter out records with null IDs
+    .filter(F.col("sale_id").isNotNull())
+    # Standardize region names
+    .withColumn(
+        "region",
+        F.when(F.upper(F.col("region")) == "NE", "Northeast")
+         .when(F.upper(F.col("region")) == "SE", "Southeast")
+         .when(F.upper(F.col("region")) == "MW", "Midwest")
+         .when(F.upper(F.col("region")) == "W", "West")
+         .otherwise(F.col("region"))
+    )
+    # Ensure amount is positive
+    .withColumn("amount", F.abs(F.col("amount")))
+    # Add processing metadata
+    .withColumn("processed_at", F.current_timestamp())
+    .withColumn("etl_job_name", F.lit(args["JOB_NAME"]))
+)
+
+# Write as partitioned Parquet to Silver layer
+cleaned_df.write.mode("overwrite") \
+    .partitionBy("date") \
+    .parquet(args["target_s3_path"])
+
+job.commit()  # Commits the job bookmark</code></pre>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>Notice the <code>push_down_predicate</code> parameter in the Glue <code>create_dynamic_frame</code> call. This tells Glue to read only the partition matching the specified date, not all partitions. Without partition pruning, Glue would scan every file in the table, which is wasteful and expensive. Always use partition predicates when reading partitioned data in Glue.</p>
+  </div>
+
+  <h2>Amazon Redshift: The Data Warehouse</h2>
+
+  <div class="term-def" data-term="amazon-redshift">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon Redshift</div>
+      <p class="term-def-desc">A fully managed, petabyte-scale data warehouse service optimized for online analytical processing (OLAP). Redshift stores data in a columnar format across a cluster of compute nodes, enabling fast aggregations and scans across large datasets. It uses SQL as its query language and integrates deeply with S3 via Redshift Spectrum. Redshift is for structured, query-intensive analytics workloads where you need consistent, sub-second query performance on large datasets.</p>
+    </div>
+  </div>
+
+  <p>Think of Redshift as a massive, specialized Postgres optimized for analytics. It uses a columnar storage format (similar to Parquet), distributes data across multiple nodes for parallel processing, and caches frequently accessed data for fast repeated queries. It is not a replacement for your data lake (S3); it is a complement. Your data lake holds all your raw and processed data at low cost; Redshift holds the curated, business-critical data that needs sub-second query performance.</p>
+
+  <h3>Redshift vs Athena: When to Use Which</h3>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Aspect</th>
+          <th>Athena</th>
+          <th>Redshift</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Infrastructure</td>
+          <td>Fully serverless, no clusters</td>
+          <td>Provisioned clusters (or Redshift Serverless)</td>
+        </tr>
+        <tr>
+          <td>Query performance</td>
+          <td>Seconds to minutes (cold reads)</td>
+          <td>Sub-second to seconds (cached, optimized)</td>
+        </tr>
+        <tr>
+          <td>Data location</td>
+          <td>Queries S3 directly</td>
+          <td>Data loaded into cluster + Spectrum for S3</td>
+        </tr>
+        <tr>
+          <td>Pricing model</td>
+          <td>Per TB scanned ($5/TB)</td>
+          <td>Per hour per node (or per RPU-hour for Serverless)</td>
+        </tr>
+        <tr>
+          <td>Best for</td>
+          <td>Ad-hoc queries, data exploration, infrequent access</td>
+          <td>BI dashboards, repeated queries, high-concurrency analytics</td>
+        </tr>
+        <tr>
+          <td>Concurrency</td>
+          <td>Up to 100 concurrent queries (workgroup limit)</td>
+          <td>Up to 500+ concurrent queries (with concurrency scaling)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Redshift Serverless</h3>
+
+  <p>Redshift Serverless gives you the data warehouse experience without managing cluster capacity. You specify a base RPU (Redshift Processing Unit) capacity, and AWS scales compute up and down based on workload. You pay per RPU-hour. This is ideal when your query workload is spiky: heavy during business hours, idle at night. With provisioned Redshift, you pay for the cluster 24/7 even when it is idle. With Serverless, you pay only for the compute you use.</p>
+
+  <pre><code class="language-sql">-- Example Redshift query: Top products by revenue
+SELECT
+    p.product_name,
+    p.category,
+    SUM(f.amount) AS total_revenue,
+    COUNT(DISTINCT f.customer_id) AS unique_customers,
+    COUNT(*) AS total_transactions
+FROM analytics.fact_sales f
+JOIN analytics.dim_product p ON f.product_id = p.product_id
+WHERE f.sale_date BETWEEN '2024-01-01' AND '2024-01-31'
+GROUP BY p.product_name, p.category
+ORDER BY total_revenue DESC
+LIMIT 20;</code></pre>
+
+  <h2>AWS Lambda: Serverless Compute for Data Tasks</h2>
+
+  <div class="term-def" data-term="aws-lambda-service">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Lambda</div>
+      <p class="term-def-desc">A serverless compute service that runs your code in response to events and automatically manages the underlying compute resources. You upload your code as a "Lambda function" (Python, Node.js, Java, Go, .NET, Ruby), configure a trigger (S3 event, API Gateway, EventBridge, etc.), and Lambda runs it when triggered. You pay per request and per millisecond of execution time. Lambda is not for heavy data processing (15-minute max, 10 GB memory max), but it excels at lightweight data tasks.</p>
+    </div>
+  </div>
+
+  <p>Data engineers use Lambda for tasks that are too small for a Spark cluster but need to run automatically in response to events:</p>
+
+  <ul>
+    <li><strong>File arrival validation:</strong> When a new file lands in S3, a Lambda function validates its format, size, and schema before downstream processing begins.</li>
+    <li><strong>Small transformations:</strong> Convert a small JSON file to CSV, add metadata columns, or parse a complex nested structure.</li>
+    <li><strong>Triggering larger jobs:</strong> A Lambda function receives an S3 event and starts a Glue ETL job or an EMR step to process the new data at scale.</li>
+    <li><strong>Data quality checks:</strong> Run lightweight row count or schema validation on incoming data before it enters the pipeline.</li>
+    <li><strong>Notification routing:</strong> Parse CloudWatch alarms and route alerts to the correct Slack channel based on severity and team.</li>
+  </ul>
+
+  <h3>Lambda Function: Processing an S3 Event</h3>
+
+  <p>Here is a Lambda function that triggers when a new file is uploaded to an S3 bucket. It validates the file, extracts metadata, and triggers a Glue ETL job if the file passes validation.</p>
+
+  <pre><code class="language-python">"""
+Lambda function: Validate incoming S3 data and trigger Glue ETL.
+Triggered by S3 PutObject events on the raw data bucket.
+"""
+import json
+import urllib.parse
+import boto3
+import re
+
+s3_client = boto3.client("s3")
+glue_client = boto3.client("glue")
+
+def lambda_handler(event, context):
+    """Process S3 event, validate file, trigger Glue job."""
+    # Extract bucket and key from the S3 event
+    bucket = event["Records"][0]["s3"]["bucket"]["name"]
+    key = urllib.parse.unquote_plus(event["Records"][0]["s3"]["object"]["key"])
+
+    print(f"Processing new file: s3://{bucket}/{key}")
+
+    # Validation 1: Check file extension
+    if not key.lower().endswith((".csv", ".json", ".parquet")):
+        print(f"Skipping unsupported file type: {key}")
+        return {"status": "skipped", "reason": "unsupported_file_type"}
+
+    # Validation 2: Check file size (get object metadata)
+    head = s3_client.head_object(Bucket=bucket, Key=key)
+    file_size_mb = head["ContentLength"] / (1024 * 1024)
+
+    if file_size_mb == 0:
+        print(f"Skipping empty file: {key}")
+        return {"status": "skipped", "reason": "empty_file"}
+
+    if file_size_mb > 5000:  # 5 GB limit for Glue Python Shell jobs
+        print(f"File too large for simple processing: {file_size_mb:.1f} MB")
+        # Trigger a PySpark Glue job instead
+        job_type = "glue_pyspark"
+    else:
+        job_type = "glue_python_shell"
+
+    # Extract date partition from the key path
+    # Expected path: raw/transactions/2024/01/15/data.csv
+    date_match = re.search(r"(\d{4})/(\d{2})/(\d{2})", key)
+    if date_match:
+        partition_date = f"{date_match.group(1)}-{date_match.group(2)}-{date_match.group(3)}"
+    else:
+        partition_date = "unknown"
+
+    # Trigger the appropriate Glue ETL job
+    try:
+        response = glue_client.start_job_run(
+            JobName=f"etl-{job_type}-transform",
+            Arguments={
+                "--source_bucket": bucket,
+                "--source_key": key,
+                "--partition_date": partition_date,
+            },
+        )
+        job_run_id = response["JobRunId"]
+        print(f"Started Glue job: {job_run_id} for date {partition_date}")
+        return {
+            "status": "triggered",
+            "glue_job_run_id": job_run_id,
+            "partition_date": partition_date,
+        }
+    except Exception as e:
+        print(f"Failed to start Glue job: {str(e)}")
+        return {"status": "error", "message": str(e)}</code></pre>
+
+  <h2>How These Services Connect to PySpark</h2>
+
+  <p>As a PySpark data engineer, you will use these serverless services alongside your existing Spark skills. Here is how they connect:</p>
+
+  <p><strong>AWS Glue uses PySpark under the hood.</strong> When you create a Glue ETL job, you write PySpark code using the same DataFrame API you already know. Glue adds the GlueContext (which wraps SparkContext) and DynamicFrame (which extends DataFrame with schema flexibility), but the core is still PySpark. Your <code>df.filter()</code>, <code>df.groupBy()</code>, <code>df.join()</code> code works exactly the same way.</p>
+
+  <p><strong>Athena queries data that PySpark wrote to S3.</strong> Your PySpark jobs write Parquet files partitioned by date to S3. Athena reads those same Parquet files. You do not need to move or copy data. The data lake (S3) is the shared storage layer between PySpark processing and Athena querying.</p>
+
+  <p><strong>Lambda triggers EMR or Glue PySpark jobs.</strong> When a file arrives in S3, Lambda can trigger a Glue PySpark job to process it. This is how you build event-driven data pipelines where PySpark processing starts automatically when new data lands.</p>
+
+  <p><strong>Redshift loads data that PySpark curated.</strong> Your PySpark transformation produces a clean, aggregated Parquet dataset in the Gold layer. Redshift uses the COPY command to load that data from S3 into warehouse tables for BI dashboards. PySpark does the heavy transformation; Redshift serves the fast queries.</p>
+
+  <div class="arch-diagram">
+    <pre>
+  Serverless Data Engineering Stack
+
+  [S3 Raw/Bronze]
+       |
+       +---> [Glue Crawler] ---> [Data Catalog]
+       |                            |
+       +---> [Glue PySpark ETL] ---> [S3 Silver/Gold]
+       |         (serverless)              |
+       |                                  +---> [Athena] (ad-hoc SQL)
+       |                                  |
+       |                                  +---> [Redshift COPY] ---> [Redshift] (BI queries)
+       |
+       +---> [Lambda] (validate, route)
+                |
+                +---> triggers Glue/EMR on S3 events
+
+  Your PySpark code runs inside Glue ETL jobs (serverless)
+  or EMR (provisioned), processing S3 data.
+  Athena and Redshift query the results.
+    </pre>
+  </div>
+
+</div>
+
+<div class="difficulty-section intermediate">
+  <span class="difficulty-badge intermediate">Intermediate</span>
+
+  <h2>Athena Deep Dive: Performance and Cost Optimization</h2>
+
+  <p>Athena's pricing model ($5/TB scanned) makes optimization critical. A poorly optimized query that scans 5 TB costs $25; the same query optimized to scan 50 GB costs $0.25. That is a 100x cost difference for the same business result. Here are the key optimization strategies.</p>
+
+  <h3>Partition Your Data</h3>
+
+  <p>Partitioning is the single most impactful optimization for Athena. When you partition your data by date (or another frequently filtered column), Athena reads only the partitions that match your WHERE clause, skipping all others. Without partitioning, Athena scans every file in the table location.</p>
+
+  <pre><code class="language-sql">-- Create a partitioned table
+CREATE EXTERNAL TABLE data_lake.transactions (
+    transaction_id  STRING,
+    customer_id     STRING,
+    amount          DOUBLE,
+    merchant_id     STRING
+)
+PARTITIONED BY (tx_date DATE)
+STORED AS PARQUET
+LOCATION 's3://my-data-lake/silver/transactions/';
+
+-- MSCK REPAIR TABLE updates partition metadata from S3 folder structure
+MSCK REPAIR TABLE data_lake.transactions;
+
+-- Now this query scans ONLY the January 15 partition
+-- Cost: proportional to one day's data, not the entire table
+SELECT *
+FROM data_lake.transactions
+WHERE tx_date = DATE '2024-01-15'
+  AND amount > 1000;</code></pre>
+
+  <div class="callout warning">
+    <div class="callout-title"><span class="callout-key">&#33;</span> Warning</div>
+    <p>After adding new partitions to S3 (e.g., when your ETL job writes a new date partition), you must update the Glue Data Catalog so Athena knows the new partition exists. Use <code>MSCK REPAIR TABLE</code> (which scans S3 for all partitions), <code>ALTER TABLE ADD PARTITION</code> (which adds a specific partition), or configure your ETL job to update the catalog automatically via the Glue API. If Athena does not know about a partition, it will not query it, and your results will be incomplete.</p>
+  </div>
+
+  <h3>Use Columnar Formats (Parquet)</h3>
+
+  <p>Parquet stores data column by column instead of row by row. When you query only 3 columns from a 50-column table, Parquet reads only those 3 columns. CSV reads every column for every row. Parquet also uses compression (Snappy, Gzip, Zstd) that reduces file size by 60-80%. Together, column pruning and compression reduce the amount of data Athena scans, directly reducing your query cost.</p>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Format</th>
+          <th>Column Pruning</th>
+          <th>Compression</th>
+          <th>Athena Cost (1 TB raw, 3 of 50 columns)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>CSV</td>
+          <td>No (reads all columns)</td>
+          <td>Limited</td>
+          <td>$5.00 (scans all 1 TB)</td>
+        </tr>
+        <tr>
+          <td>JSON</td>
+          <td>No (reads all columns)</td>
+          <td>Limited</td>
+          <td>$5.00 (scans all 1 TB)</td>
+        </tr>
+        <tr>
+          <td>Parquet</td>
+          <td>Yes (reads only selected columns)</td>
+          <td>Snappy/Gzip/Zstd</td>
+          <td>$0.30 (scans ~60 GB after column pruning + compression)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Athena Workgroups</h3>
+
+  <p>Workgroups let you isolate queries by team or workload, set per-query data scan limits, and track costs separately. If the marketing team runs a query that scans more than 100 GB, you can configure their workgroup to reject the query instead of letting it run and incur a $0.50 charge.</p>
+
+  <h3>Athena Federated Queries</h3>
+
+  <p>Federated queries let you join data across multiple sources in a single Athena query: S3 data, DynamoDB tables, RDS databases, and other data sources. Athena uses Lambda connectors to read from non-S3 sources. This is powerful for one-time analytical queries that need data from multiple systems, but it is slower than native S3 queries and should not replace proper ETL for recurring workloads.</p>
+
+  <h2>Glue Deep Dive: Job Types and Advanced Features</h2>
+
+  <h3>Glue Job Types</h3>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Job Type</th>
+          <th>Engine</th>
+          <th>Scale</th>
+          <th>Use Case</th>
+          <th>Max Runtime</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Spark (PySpark)</td>
+          <td>Apache Spark</td>
+          <td>Distributed (2-100 DPUs)</td>
+          <td>Large-scale ETL, joins, aggregations on TB+ data</td>
+          <td>48 hours</td>
+        </tr>
+        <tr>
+          <td>Python Shell</td>
+          <td>CPython</td>
+          <td>Single node (0.0625 or 1 DPU)</td>
+          <td>Lightweight scripts, API calls, small file processing</td>
+          <td>48 hours</td>
+        </tr>
+        <tr>
+          <td>Ray</td>
+          <td>Ray framework</td>
+          <td>Distributed Python</td>
+          <td>ML workloads, Python-native distributed processing</td>
+          <td>7 days</td>
+        </tr>
+        <tr>
+          <td>Streaming ETL</td>
+          <td>Spark Structured Streaming</td>
+          <td>Distributed</td>
+          <td>Process streaming data from Kinesis/Kafka</td>
+          <td>Continuous</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Dynamic Frames vs DataFrames</h3>
+
+  <p>Glue introduces the DynamicFrame, a data structure that extends Spark's DataFrame with schema flexibility. A DynamicFrame can contain records with different schemas in the same column, which is common when processing semi-structured data like JSON where not all records have the same fields.</p>
+
+  <pre><code class="language-python"># DynamicFrame: flexible schema (some records have "phone", some don't)
+# Spark DataFrame would fail or return null; DynamicFrame handles it gracefully
+
+# Read as DynamicFrame
+dyf = glueContext.create_dynamic_frame.from_catalog(
+    database="raw_data",
+    table_name="customer_json",
+)
+
+# Apply schema mapping: rename, cast, select
+mapped_dyf = ApplyMapping.apply(
+    frame=dyf,
+    mappings=[
+        ("customer_id", "string", "customer_id", "int"),
+        ("name", "string", "full_name", "string"),
+        ("email", "string", "email_address", "string"),
+        ("phone", "string", "phone_number", "string"),  # May be missing
+    ],
+)
+
+# Convert to Spark DataFrame for complex transformations
+df = mapped_dyf.toDF()
+
+# Or convert back: df -> DynamicFrame
+dyf_back = DynamicFrame.fromDF(df, glueContext, "converted")</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Use DynamicFrames for initial data ingestion when the source schema is messy or inconsistent. Convert to Spark DataFrames for complex transformations, joins, and aggregations. The Spark DataFrame API is more powerful, more performant, and what you already know as a PySpark engineer. DynamicFrames are a bridge from messy sources to clean Spark processing.</p>
+  </div>
+
+  <h3>Job Bookmarks for Incremental Processing</h3>
+
+  <p>Job bookmarks are Glue's mechanism for incremental processing. When enabled, Glue tracks which files or rows it processed in previous runs. On the next run, it processes only new or changed data. This is essential for pipelines that run daily and must avoid re-processing old data.</p>
+
+  <pre><code class="language-python">"""
+Glue ETL job with bookmarks: process only new data.
+"""
+import sys
+from awsglue.utils import getResolvedOptions
+from awsglue.context import GlueContext
+from awsglue.job import Job
+from pyspark.context import SparkContext
+
+args = getResolvedOptions(sys.argv, ["JOB_NAME"])
+
+sc = SparkContext()
+glueContext = GlueContext(sc)
+job = Job(glueContext)
+job.init(args["JOB_NAME"], args)
+
+# With bookmarks enabled, this reads ONLY new files since last run
+# (assuming the job was configured with "Job bookmark" = "Enable")
+dyf = glueContext.create_dynamic_frame.from_catalog(
+    database="raw_data",
+    table_name="daily_events",
+    transformation_ctx="source_ctx",  # Required for bookmark tracking
+)
+
+# Write only the new data
+glueContext.write_dynamic_frame.from_options(
+    frame=dyf,
+    connection_type="s3",
+    connection_options={"path": "s3://my-data-lake/silver/events/"},
+    format="parquet",
+    transformation_ctx="target_ctx",  # Required for bookmark tracking
+)
+
+job.commit()  # Saves the bookmark state</code></pre>
+
+  <h2>Redshift Deep Dive: Architecture and Performance</h2>
+
+  <p>Redshift achieves fast query performance through several architectural innovations. Understanding these helps you design tables and queries that perform well.</p>
+
+  <h3>Distribution Keys</h3>
+
+  <p>Redshift distributes table data across compute nodes. The distribution key determines which column is used to distribute rows. The right distribution key minimizes data movement during joins and aggregations.</p>
+
+  <div class="term-def" data-term="dist-key">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Distribution Key (DISTKEY)</div>
+      <p class="term-def-desc">The column Redshift uses to distribute rows across compute nodes. Rows with the same DISTKEY value are stored on the same node. When two tables share the same DISTKEY and are joined on that column, Redshift can perform the join locally on each node without moving data across the network (a "colocated join"). Choosing the right DISTKEY is the most important performance optimization for Redshift.</p>
+    </div>
+  </div>
+
+  <div class="term-def" data-term="sort-key">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Sort Key (SORTKEY)</div>
+      <p class="term-def-desc">Columns that determine the physical sort order of data within each Redshift node. When you define a sort key on a date column, Redshift stores rows ordered by date, enabling zone maps (metadata about min/max values per block) to skip entire blocks of data that do not match the query filter. Sort keys dramatically improve performance for queries that filter on the sorted columns, which is almost always date or timestamp columns in analytics workloads.</p>
+    </div>
+  </div>
+
+  <pre><code class="language-sql">-- Create a table with optimized DISTKEY and SORTKEY
+CREATE TABLE analytics.fact_sales (
+    sale_id         INT          NOT NULL,
+    customer_id     INT          NOT NULL,
+    product_id      INT          NOT NULL,
+    sale_date       DATE         NOT NULL,
+    amount          DECIMAL(12,2),
+    quantity        INT,
+    region          VARCHAR(50)
+)
+DISTSTYLE KEY
+DISTKEY (customer_id)     -- Co-locate data for customer joins
+SORTKEY (sale_date);       -- Optimize for date-range queries
+
+-- This query benefits from both DISTKEY and SORTKEY
+SELECT c.customer_name, SUM(f.amount) AS total_spent
+FROM analytics.fact_sales f
+JOIN analytics.dim_customer c ON f.customer_id = c.customer_id  -- Colocated join
+WHERE f.sale_date BETWEEN '2024-01-01' AND '2024-01-31'  -- Zone map skip
+GROUP BY c.customer_name
+ORDER BY total_spent DESC;</code></pre>
+
+  <h3>Redshift Spectrum: Query S3 Directly</h3>
+
+  <p>Redshift Spectrum lets you query data in S3 from within Redshift, without loading it into the cluster first. Spectrum uses the same Glue Data Catalog as Athena, so tables defined for Athena are immediately available in Spectrum. This means you can join Redshift tables with S3 data in a single query.</p>
+
+  <pre><code class="language-sql">-- Join Redshift table with S3 data via Spectrum
+SELECT
+    r.region_name,
+    COUNT(s.sale_id) AS total_sales,
+    SUM(s.amount) AS total_revenue
+FROM analytics.dim_region r              -- Redshift table (in-cluster)
+JOIN spectrum_db.sales s                  -- S3 data (via Spectrum)
+  ON r.region_id = s.region_id
+WHERE s.sale_date >= '2024-01-01'
+GROUP BY r.region_name
+ORDER BY total_revenue DESC;</code></pre>
+
+  <h3>Loading Data from S3 to Redshift: The COPY Command</h3>
+
+  <p>The COPY command is the fastest way to load data from S3 into Redshift. It reads files in parallel from S3 across all compute nodes, achieving load speeds of hundreds of MB/s. Always use COPY instead of individual INSERT statements for bulk data loading.</p>
+
+  <pre><code class="language-sql">-- Load Parquet data from S3 to Redshift
+COPY analytics.fact_sales
+FROM 's3://my-data-lake/gold/fact_sales/tx_date=2024-01-15/'
+IAM_ROLE 'arn:aws:iam::123456789012:role/RedshiftCopyRole'
+FORMAT AS PARQUET;
+
+-- Load CSV data with specific options
+COPY analytics.staging_events
+FROM 's3://my-data-lake/raw/events/2024/01/15/'
+IAM_ROLE 'arn:aws:iam::123456789012:role/RedshiftCopyRole'
+FORMAT AS CSV
+DELIMITER ','
+QUOTE '"'
+IGNOREHEADER 1
+TIMEFORMAT 'YYYY-MM-DD HH:MI:SS'
+REGION 'us-east-1';</code></pre>
+
+  <h2>Glue Data Catalog: The Metadata Hub</h2>
+
+  <p>The Glue Data Catalog is the central nervous system of your AWS data architecture. Athena, Redshift Spectrum, Glue ETL, EMR, and many third-party tools all read table definitions from the same catalog. When you define a table once in the Data Catalog, every service can query it.</p>
+
+  <div class="term-def" data-term="hive-metastore">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Hive Metastore Compatibility</div>
+      <p class="term-def-desc">The Glue Data Catalog is compatible with the Apache Hive Metastore API. This means any tool that uses the Hive Metastore (Spark, Presto, Trino, Flink, Hive) can use the Glue Data Catalog as its metastore instead of running its own. This is crucial because it provides a single source of truth for table metadata across your entire data platform. You do not need a separate Hive Metastore database; Glue replaces it.</p>
+    </div>
+  </div>
+
+  <pre><code class="language-bash"># Create a database in the Data Catalog
+aws glue create-database \
+  --database-input '{"Name": "sales_analytics"}'
+
+# Create a table definition
+aws glue create-table \
+  --database-name sales_analytics \
+  --table-input '{
+    "Name": "fact_sales",
+    "StorageDescriptor": {
+      "Columns": [
+        {"Name": "sale_id", "Type": "int"},
+        {"Name": "customer_id", "Type": "int"},
+        {"Name": "amount", "Type": "double"},
+        {"Name": "sale_date", "Type": "date"}
+      ],
+      "Location": "s3://my-data-lake/silver/fact_sales/",
+      "InputFormat": "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat",
+      "OutputFormat": "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat",
+      "SerdeInfo": {
+        "SerializationLibrary": "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+      }
+    },
+    "PartitionKeys": [
+      {"Name": "region", "Type": "string"}
+    ]
+  }'
+
+# Add a partition
+aws glue batch-create-partition \
+  --database-name sales_analytics \
+  --table-name fact_sales \
+  --partition-input-list '[{"Values":["west"],"StorageDescriptor":{"Location":"s3://my-data-lake/silver/fact_sales/region=west/"}}]'</code></pre>
+
+  <h2>Event-Driven Processing: S3 to Lambda to Glue</h2>
+
+  <p>Here is a complete event-driven pipeline pattern: when a new file arrives in S3, EventBridge (or S3 Events) triggers a Lambda function, which validates the file and starts a Glue ETL job to process it. This pattern is common for data ingestion where files arrive unpredictably.</p>
+
+  <div class="arch-diagram">
+    <pre>
+  Event-Driven Data Ingestion Pipeline
+
+  [Source System]
+       |
+       | uploads file
+       v
+  [S3 Raw Bucket]
+       |
+       | S3 Event (PutObject)
+       v
+  [EventBridge Rule] ---> matches: bucket=raw, key=*.csv
+       |
+       v
+  [Lambda: validate_and_trigger]
+       |
+       +-- validate file format and size
+       +-- extract partition date from key path
+       +-- start Glue ETL job with parameters
+       |
+       v
+  [Glue PySpark ETL Job]
+       |
+       | reads raw, transforms, writes
+       v
+  [S3 Silver Bucket]
+       |
+       v
+  [Athena / Redshift Spectrum] ---> query results
+    </pre>
+  </div>
+
+  <pre><code class="language-bash"># Create the EventBridge rule to trigger Lambda on S3 uploads
+aws events put-rule \
+  --name "s3-raw-data-arrival" \
+  --event-pattern '{
+    "source": ["aws.s3"],
+    "detail-type": ["AWS API Call via CloudTrail"],
+    "detail": {
+      "eventSource": ["s3.amazonaws.com"],
+      "eventName": ["PutObject"],
+      "requestParameters": {
+        "bucketName": ["my-data-lake-raw"]
+      }
+    }
+  }'
+
+# Add Lambda as the target for the rule
+aws events put-targets \
+  --rule "s3-raw-data-arrival" \
+  --targets '[{
+    "Id": "1",
+    "Arn": "arn:aws:lambda:us-east-1:123456789012:function:validate_and_trigger"
+  }]'
+
+# Grant EventBridge permission to invoke the Lambda function
+aws lambda add-permission \
+  --function-name validate_and_trigger \
+  --statement-id EventBridgeInvoke \
+  --action lambda:InvokeFunction \
+  --principal events.amazonaws.com \
+  --source-arn arn:aws:events:us-east-1:123456789012:rule/s3-raw-data-arrival</code></pre>
+
+  <h2>When Serverless Makes Sense vs Provisioned</h2>
+
+  <p>Serverless is not always the right choice. Some workloads are better served by provisioned infrastructure. Here is a decision framework.</p>
+
+  <div class="decision-framework">
+    <h3>Serverless vs Provisioned Decision Framework</h3>
+    <ol>
+      <li><strong>Is your workload intermittent or spiky?</strong> If yes, serverless excels because you pay only when processing occurs. If your workload runs 24/7 at high utilization, provisioned may be cheaper.</li>
+      <li><strong>Do you need fine-grained control over the runtime?</strong> If yes (custom Spark configuration, specific JVM tuning, OS-level settings), use provisioned (EMR, EC2). Serverless limits what you can configure.</li>
+      <li><strong>Is your job small to medium-sized?</strong> Lambda (up to 15 min), Glue Python Shell (up to 1 DPU), and Athena are ideal. For very large jobs (multi-TB joins, ML training), provisioned EMR with right-sized clusters is more appropriate.</li>
+      <li><strong>What is your operational capacity?</strong> If your team cannot afford a dedicated DevOps person, serverless reduces operational burden dramatically. If you have strong infrastructure skills, provisioned gives you more control.</li>
+      <li><strong>What does the cost model look like?</strong> Calculate both: multiply serverless per-unit pricing by your expected usage, then compare to provisioned hourly rates. Generally, serverless is cheaper for workloads that run less than 30% of the time; provisioned is cheaper for workloads that run more than 70% of the time.</li>
+    </ol>
+  </div>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Scenario</th>
+          <th>Serverless Option</th>
+          <th>Provisioned Option</th>
+          <th>Cost Winner</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Daily 2 AM batch job, 1 hour</td>
+          <td>Glue ETL ($0.44/DPU-hour x 10 DPU x 1 hr)</td>
+          <td>EMR 5-node cluster ($1.20/hr x 24 hr)</td>
+          <td>Serverless ($4.40 vs $28.80/day)</td>
+        </tr>
+        <tr>
+          <td>Continuous 24/7 streaming ETL</td>
+          <td>Glue Streaming ($0.44/DPU x 10 DPU x 24 hr)</td>
+          <td>EMR 5-node cluster ($1.20/hr x 24 hr)</td>
+          <td>Provisioned ($28.80 vs $105.60/day)</td>
+        </tr>
+        <tr>
+          <td>Ad-hoc queries, 50/day, 10 min each</td>
+          <td>Athena ($5/TB scanned, ~0.5 TB total/day)</td>
+          <td>Redshift dc2.large 2-node ($0.50/hr x 24 hr)</td>
+          <td>Depends on scan volume</td>
+        </tr>
+        <tr>
+          <td>BI dashboard, 500 queries/hr, 12 hrs/day</td>
+          <td>Athena (expensive at high concurrency)</td>
+          <td>Redshift RA3 4-node ($12/hr x 12 hr)</td>
+          <td>Provisioned (consistent, cached)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Amazon Kinesis: Serverless Streaming</h2>
+
+  <div class="term-def" data-term="amazon-kinesis">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">Amazon Kinesis</div>
+      <p class="term-def-desc">A family of serverless streaming services for real-time data processing on AWS. Kinesis has three sub-services: Data Streams (capture and store real-time data streams), Data Firehose (load streaming data into S3, Redshift, and other destinations), and Data Analytics (run SQL or Flink queries on streaming data in real time). Kinesis is the AWS equivalent of Apache Kafka for real-time data pipelines.</p>
+    </div>
+  </div>
+
+  <p>Kinesis Data Streams captures real-time data (clickstream events, IoT sensor readings, application logs) and stores it for up to 7 days (or 1 year with extended retention). Producers write records to a stream; consumers read and process them. A stream is divided into shards, each providing 1 MB/s write and 2 MB/s read throughput.</p>
+
+  <p>Kinesis Data Firehose is the simplest way to load streaming data into AWS. You configure a Firehose delivery stream with a source (DataStream, Direct Put) and a destination (S3, Redshift, Elasticsearch, Splunk). Firehose buffers incoming records and writes them to the destination in micro-batches. You do not write any consumer code; Firehose handles everything.</p>
+
+  <pre><code class="language-bash"># Create a Kinesis Data Firehose delivery stream to S3
+aws firehose create-delivery-stream \
+  --delivery-stream-name clickstream-to-s3 \
+  --delivery-stream-type DirectPut \
+  --extended-s3-destination-configuration '{
+    "BucketARN": "arn:aws:s3:::my-data-lake-raw",
+    "Prefix": "clickstream/year=!{timestamp:yyyy}/month=!{timestamp:MM}/day=!{timestamp:dd}/",
+    "ErrorOutputPrefix": "clickstream-errors/",
+    "BufferingHints": {
+      "SizeInMBs": 128,
+      "IntervalInSeconds": 300
+    },
+    "CompressionFormat": "GZIP",
+    "RoleARN": "arn:aws:iam::123456789012:role/FirehoseDeliveryRole"
+  }'</code></pre>
+
+  <div class="callout tip">
+    <div class="callout-title"><span class="callout-key">&#10003;</span> Tip</div>
+    <p>For most data engineering use cases, start with Kinesis Data Firehose rather than Data Streams. Firehose handles the consumer side automatically: it buffers records, converts formats, compresses data, and writes to S3 in organized partitions. You only need to send data to Firehose. Use Data Streams when you need custom consumer logic, multiple consumers reading the same stream, or when you need the stream as a durable, replayable event log.</p>
+  </div>
+
+</div>
+
+<div class="difficulty-section advanced">
+  <span class="difficulty-badge advanced">Advanced</span>
+
+  <h2>Designing a Fully Serverless Data Platform</h2>
+
+  <p>A fully serverless data platform has no EC2 instances, no EMR clusters, and no provisioned databases. Everything runs on serverless services: S3 for storage, Glue for ETL, Athena for ad-hoc queries, Redshift Serverless for BI, Lambda for event processing, and Kinesis for streaming. This architecture minimizes operational overhead but has trade-offs.</p>
+
+  <div class="arch-diagram">
+    <pre>
+  Fully Serverless Data Platform on AWS
+
+  DATA INGESTION:
+  [Kinesis Firehose] ---> [S3 Raw/Bronze]
+  [API Gateway]   ---> [Lambda] ---> [S3 Raw/Bronze]
+  [S3 Direct Upload] ---> [EventBridge] ---> [Lambda validate] ---> [S3 Raw/Bronze]
+
+  DATA PROCESSING:
+  [S3 Raw/Bronze] ---> [Glue Crawler] ---> [Data Catalog]
+  [S3 Raw/Bronze] ---> [Glue PySpark ETL] ---> [S3 Silver/Gold]
+  [Glue Streaming ETL] <--- [Kinesis Data Streams]
+
+  DATA SERVING:
+  [S3 Silver/Gold] ---> [Athena] (ad-hoc SQL)
+  [S3 Gold] ---> [Redshift Serverless COPY] ---> [Redshift Serverless] (BI)
+  [S3 Silver/Gold] ---> [QuickSight] (dashboards)
+
+  ORCHESTRATION:
+  [EventBridge] ---> [Step Functions / MWAA]
+
+  MONITORING:
+  [CloudWatch] ---> [SNS] ---> [Lambda] ---> [Slack]
+    </pre>
+  </div>
+
+  <p><strong>When serverless works well:</strong> Small to medium data volumes (under 50 TB total), intermittent workloads (daily or hourly batch, not continuous), teams with limited DevOps capacity, startups and small data teams, proof-of-concept and experimentation phases.</p>
+
+  <p><strong>When serverless struggles:</strong> Very large datasets (100+ TB) where provisioned compute with large clusters is more efficient, workloads requiring fine-grained Spark tuning (custom memory settings, UDF optimization), real-time processing with sub-second latency requirements, workloads with complex multi-join SQL that runs faster on provisioned Redshift with result caching, and situations where predictable performance matters more than cost optimization.</p>
+
+  <h2>Glue Advanced Features</h2>
+
+  <h3>Streaming ETL with Glue</h3>
+
+  <p>Glue Streaming ETL uses Spark Structured Streaming to process data from Kinesis or Kafka in real time. Instead of running a batch job on a schedule, a streaming ETL job runs continuously, processing micro-batches of data as they arrive.</p>
+
+  <pre><code class="language-python">"""
+Glue Streaming ETL: Process clickstream events from Kinesis.
+Reads from Kinesis Data Streams, transforms, writes to S3.
+"""
+import sys
+from awsglue.utils import getResolvedOptions
+from awsglue.context import GlueContext
+from awsglue.job import Job
+from awsglue.streamingutils import GlueStreamingContext
+from pyspark.context import SparkContext
+from pyspark.sql import functions as F
+
+args = getResolvedOptions(sys.argv, ["JOB_NAME"])
+
+sc = SparkContext()
+glueContext = GlueContext(sc)
+glueStreamingContext = GlueStreamingContext(glueContext, "5 seconds")  # Micro-batch interval
+spark = glueContext.spark_session
+
+job = Job(glueContext)
+job.init(args["JOB_NAME"], args)
+
+# Read from Kinesis Data Stream
+kinesis_stream = glueStreamingContext.create_data_frame.from_kinesis(
+    streamName="clickstream-events",
+    startingPosition="latest",
+    schema="`event_id` STRING, `user_id` STRING, `page` STRING, `timestamp` STRING, `action` STRING",
+)
+
+# Transform each micro-batch
+def process_batch(batch_df, batch_id):
+    """Process a micro-batch of clickstream events."""
+    if batch_df.count() == 0:
+        return
+
+    transformed = (
+        batch_df
+        .withColumn("event_time", F.to_timestamp(F.col("timestamp")))
+        .withColumn("date", F.to_date(F.col("event_time")))
+        .withColumn("hour", F.hour(F.col("event_time")))
+        .filter(F.col("event_id").isNotNull())
+    )
+
+    # Write partitioned by date and hour
+    transformed.write.mode("append") \
+        .partitionBy("date", "hour") \
+        .parquet("s3://my-data-lake/silver/clickstream/")
+
+# Start the streaming query
+kinesis_stream.writeStream.foreachBatch(process_batch).start()
+
+job.commit()</code></pre>
+
+  <h3>Glue DataBrew for Data Preparation</h3>
+
+  <p>Glue DataBrew is a visual data preparation tool that lets analysts and less technical users clean and normalize data without writing code. Data engineers set up DataBrew projects and recipes; analysts apply them. This is useful for data preparation tasks that do not require the full power of PySpark: formatting dates, splitting columns, removing duplicates, standardizing values.</p>
+
+  <h3>FindMatches: ML-Powered Record Matching</h3>
+
+  <p>Glue FindMatches is a machine learning transform that identifies duplicate or matching records across datasets without requiring you to write matching rules. You provide labeled examples of matching and non-matching record pairs, and FindMatches trains an ML model to find all matches. This is useful for entity resolution: matching customer records across systems where names and addresses may be slightly different.</p>
+
+  <h2>Redshift Advanced: Performance at Scale</h2>
+
+  <h3>Concurrency Scaling</h3>
+
+  <p>When many users query Redshift simultaneously, concurrency scaling automatically adds short-lived cluster capacity to handle the extra load. You do not need to manually resize the cluster. AWS tracks which queries were routed to the concurrency scaling cluster and does not charge for the first 1 hour of concurrency scaling per cluster per day.</p>
+
+  <h3>RA3 Nodes: Decoupled Storage and Compute</h3>
+
+  <p>RA3 (Redshift Analytics) nodes separate the storage layer (managed storage in S3) from the compute layer. This means you can scale compute independently of storage. With older DC2 nodes, storage and compute were coupled: you had to add compute nodes to get more storage, even if you did not need more compute. RA3 nodes are the right choice for most new Redshift deployments because they let you right-size compute and let storage grow independently.</p>
+
+  <h3>Result Caching</h3>
+
+  <p>Redshift caches the results of queries. When an identical query is submitted, Redshift returns the cached result instantly without re-executing the query. This dramatically speeds up repeated queries (common in BI dashboards). You can disable result caching for a specific query with <code>SET enable_result_cache_for_session = off;</code> if you need fresh data.</p>
+
+  <h3>Materialized Views</h3>
+
+  <p>Materialized views pre-compute and store the results of expensive queries. When the underlying data changes, you refresh the materialized view. Queries against the materialized view are fast because the computation is already done.</p>
+
+  <pre><code class="language-sql">-- Create a materialized view for a common dashboard query
+CREATE MATERIALIZED VIEW analytics.mv_daily_revenue AS
+SELECT
+    sale_date,
+    region,
+    COUNT(*) AS total_sales,
+    SUM(amount) AS total_revenue,
+    AVG(amount) AS avg_sale_amount
+FROM analytics.fact_sales
+GROUP BY sale_date, region;
+
+-- Query the materialized view (fast: result is pre-computed)
+SELECT * FROM analytics.mv_daily_revenue
+WHERE sale_date = CURRENT_DATE - 1
+ORDER BY total_revenue DESC;
+
+-- Refresh the materialized view after new data is loaded
+REFRESH MATERIALIZED VIEW analytics.mv_daily_revenue;</code></pre>
+
+  <h2>Lake Formation: Fine-Grained Access Control</h2>
+
+  <div class="term-def" data-term="aws-lake-formation">
+    <div class="term-def-icon">D</div>
+    <div class="term-def-body">
+      <div class="term-def-term">AWS Lake Formation</div>
+      <p class="term-def-desc">A service that simplifies setting up, securing, and managing data lakes. Lake Formation provides fine-grained access control for data in S3, including column-level security, row-level security, and cell-level filtering. It centralizes permissions so you define access rules once and they apply across Athena, Redshift Spectrum, Glue, and other supported services. Without Lake Formation, you would need to manage access separately in each service.</p>
+    </div>
+  </div>
+
+  <p>By default, S3 is an all-or-nothing access model: a user with S3 read permission on a bucket can read every file in that bucket. Lake Formation adds granular access control on top: you can say "the marketing team can read columns X, Y, Z from table T, but not columns A, B, C which contain PII." This is critical for compliance and data governance.</p>
+
+  <pre><code class="language-python">"""Grant column-level access using Lake Formation (via boto3)."""
+import boto3
+
+lf_client = boto3.client("lakeformation", region_name="us-east-1")
+
+# Grant SELECT on specific columns of a table to a role
+lf_client.grant_permissions(
+    Principal={
+        "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/MarketingAnalystRole"
+    },
+    Resource={
+        "Table": {
+            "DatabaseName": "sales_analytics",
+            "Name": "fact_sales",
+            "ColumnWildcard": {
+                "ExcludedColumnNames": ["customer_email", "customer_phone", "ssn"]
+            }
+        }
+    },
+    Permissions=["SELECT"],
+)
+
+# Grant row-level filter: marketing can only see their region
+lf_client.grant_permissions(
+    Principal={
+        "DataLakePrincipalIdentifier": "arn:aws:iam::123456789012:role/MarketingAnalystRole"
+    },
+    Resource={
+        "TableWithColumns": {
+            "DatabaseName": "sales_analytics",
+            "Name": "fact_sales",
+            "ColumnNames": ["sale_id", "customer_id", "amount", "sale_date", "region"]
+        }
+    },
+    Permissions=["SELECT"],
+)
+
+# Create a data filter for row-level security
+lf_client.create_data_cells_filter(
+    TableData={
+        "DatabaseName": "sales_analytics",
+        "Name": "fact_sales",
+        "TableVersionId": "",  # Latest version
+        "RowFilter": {
+            "FilterExpression": "region = 'West'"  # Only West region rows
+        },
+        "ColumnNames": ["sale_id", "customer_id", "amount", "sale_date", "region"]
+    }
+)</code></pre>
+
+  <div class="callout warning">
+    <div class="callout-title"><span class="callout-key">&#33;</span> Warning</div>
+    <p>Lake Formation requires that you use it as the access control mechanism for your data lake. If you have existing S3 bucket policies and IAM policies that grant access, they can conflict with Lake Formation permissions. The cleanest approach is to remove direct S3 access and route all data access through Lake Formation-aware services (Athena, Redshift Spectrum, Glue). This avoids permission conflicts and ensures a single source of truth for data access.</p>
+  </div>
+
+  <h2>Cost Modeling: Serverless vs Provisioned Total Cost of Ownership</h2>
+
+  <p>Let us model the total cost of a data platform processing 5 TB of new data daily, with queries throughout the day.</p>
+
+  <h3>Serverless Stack Cost Model</h3>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Usage</th>
+          <th>Monthly Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>S3 Storage (50 TB raw + processed)</td>
+          <td>$0.023/GB/month</td>
+          <td>$1,150</td>
+        </tr>
+        <tr>
+          <td>Glue ETL (2 jobs, 2 hrs/day, 10 DPU each)</td>
+          <td>$0.44/DPU-hour x 20 DPU x 2 hrs x 30 days</td>
+          <td>$528</td>
+        </tr>
+        <tr>
+          <td>Glue Crawler (1 hr/day)</td>
+          <td>$0.44/DPU-hour x 2 DPU x 1 hr x 30 days</td>
+          <td>$26</td>
+        </tr>
+        <tr>
+          <td>Athena (200 queries/day, avg 50 GB scan each)</td>
+          <td>$5/TB x 10 TB/day x 30 days</td>
+          <td>$1,500</td>
+        </tr>
+        <tr>
+          <td>Redshift Serverless (12 hrs/day, 32 RPU)</td>
+          <td>$0.375/RPU-hour x 32 x 12 x 30</td>
+          <td>$4,320</td>
+        </tr>
+        <tr>
+          <td>Lambda (10K invocations/day)</td>
+          <td>$0.20 per 1M requests + compute</td>
+          <td>$15</td>
+        </tr>
+        <tr>
+          <td>MWAA (mw1.medium)</td>
+          <td>$0.49/hr x 24 x 30</td>
+          <td>$353</td>
+        </tr>
+        <tr>
+          <td><strong>Total (Serverless)</strong></td>
+          <td></td>
+          <td><strong>$7,892/month</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Provisioned Stack Cost Model</h3>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Usage</th>
+          <th>Monthly Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>S3 Storage (50 TB)</td>
+          <td>$0.023/GB/month</td>
+          <td>$1,150</td>
+        </tr>
+        <tr>
+          <td>EMR (5 m5.xlarge, 24/7, 1-yr Reserved)</td>
+          <td>~$0.068/hr/node x 5 x 24 x 30</td>
+          <td>$244</td>
+        </tr>
+        <tr>
+          <td>Redshift RA3 (4 ra3.xlplus, 24/7, 1-yr Reserved)</td>
+          <td>~$1.09/hr/node x 4 x 24 x 30</td>
+          <td>$3,139</td>
+        </tr>
+        <tr>
+          <td>Self-hosted Airflow (1 m5.large + RDS)</td>
+          <td>EC2 + RDS</td>
+          <td>$180</td>
+        </tr>
+        <tr>
+          <td><strong>Total (Provisioned)</strong></td>
+          <td></td>
+          <td><strong>$4,713/month</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>For this workload (5 TB daily, high query volume, 24/7 operation), provisioned infrastructure with Reserved Instances is about 40% cheaper. The serverless stack costs more because of Athena per-query pricing at high volume and Redshift Serverless pricing at sustained use. But the serverless stack requires zero infrastructure management, which has a labor cost that is harder to quantify. A team spending 20 hours/month on cluster operations at $100/hour effective rate adds $2,000/month in labor cost, making the totals closer.</p>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Best Practice</div>
+    <p>Do not choose serverless or provisioned based on ideology. Model the cost for your specific workload, include labor costs for operations, and then decide. Many teams use a hybrid approach: serverless for ingestion and ad-hoc queries (where it simplifies operations), provisioned for heavy ETL and BI serving (where it is more cost-effective at scale). The best architecture mixes both.</p>
+  </div>
+
+  <h2>Production Patterns for Serverless Data Platforms</h2>
+
+  <h3>Blue/Green Deployments for Data Pipelines</h3>
+
+  <p>When you update a Glue ETL job or a Lambda function, you want to deploy the new version without disrupting the current pipeline. Blue/green deployment maintains two versions: the current (blue) and the new (green). Route traffic to green, validate it works, then promote green to blue. If green has problems, switch back to blue instantly.</p>
+
+  <pre><code class="language-python">"""Blue/green deployment for a Glue ETL job."""
+import boto3
+
+glue = boto3.client("glue")
+
+# Current production job: etl-sales-v1 (blue)
+# New version: etl-sales-v2 (green)
+
+# Step 1: Deploy green version alongside blue
+glue.create_job(
+    Name="etl-sales-v2",
+    Role="GlueETLRole",
+    Command={"Name": "glueetl", "ScriptLocation": "s3://scripts/v2/transform.py"},
+    DefaultArguments={"--job-bookmark-option": "job-bookmark-enable"},
+    MaxCapacity=10.0,
+)
+
+# Step 2: Run green on a test date and compare output
+glue.start_job_run(
+    JobName="etl-sales-v2",
+    Arguments={"--partition_date": "2024-01-10"},  # Test date
+)
+
+# Step 3: Validate green output matches blue (row counts, schema, aggregates)
+# ... (automated comparison script)
+
+# Step 4: If validation passes, update the production alias to point to v2
+# If it fails, v1 continues running with zero disruption</code></pre>
+
+  <h3>Feature Flags for Data Transforms</h3>
+
+  <p>Feature flags let you toggle transformations on and off without redeploying code. This is useful when you want to test a new transformation logic on a subset of data or gradually roll out a change.</p>
+
+  <pre><code class="language-python">"""
+Glue ETL job with feature flags stored in S3.
+Toggle transformations on/off without redeploying.
+"""
+import json
+import boto3
+from pyspark.sql import functions as F
+
+def load_feature_flags():
+    """Load feature flags from S3."""
+    s3 = boto3.client("s3")
+    response = s3.get_object(Bucket="my-config", Key="feature_flags.json")
+    return json.loads(response["Body"].read().decode())
+
+flags = load_feature_flags()
+
+# Apply transformations conditionally based on flags
+if flags.get("enable_new_region_mapping", False):
+    df = df.withColumn("region", apply_new_region_mapping(F.col("region")))
+
+if flags.get("enable_null_imputation", False):
+    df = df.fillna({"customer_id": "UNKNOWN", "amount": 0.0})
+
+if flags.get("enable_pii_masking", True):  # Default: enabled
+    df = df.withColumn("email", F.regexp_replace("email", r"@.*", "@***"))</code></pre>
+
+  <h2>Athena Advanced: Geospatial and ML Queries</h2>
+
+  <h3>Geospatial Queries</h3>
+
+  <p>Athena supports geospatial functions for analyzing location data. You can calculate distances, find points within a radius, and determine if a point is inside a polygon. This is useful for store proximity analysis, delivery zone calculations, and IoT sensor geofencing.</p>
+
+  <pre><code class="language-sql">-- Find all stores within 10 km of a given location
+SELECT
+    store_id,
+    store_name,
+    ST_Distance(
+        ST_Point(longitude, latitude),
+        ST_Point(-122.3321, 47.6062)  -- Seattle center
+    ) / 1000 AS distance_km
+FROM data_lake.stores
+WHERE ST_Distance(
+    ST_Point(longitude, latitude),
+    ST_Point(-122.3321, 47.6062)
+) / 1000 <= 10
+ORDER BY distance_km ASC;</code></pre>
+
+  <h3>Federated Queries Across Multiple Data Sources</h3>
+
+  <p>Athena federated queries let you join data from S3, DynamoDB, RDS, and other sources in a single SQL query. Each non-S3 data source requires a Lambda connector. Federated queries are slower than native S3 queries but are useful for one-time analytical queries that need data from multiple systems.</p>
+
+  <pre><code class="language-sql">-- Join S3 data with DynamoDB in a single Athena query
+SELECT
+    s.customer_id,
+    s.total_purchases,
+    d.tier,
+    d.signup_date
+FROM
+    -- S3 data (native)
+    data_lake.customer_purchases s
+JOIN
+    -- DynamoDB data (via Lambda connector)
+    lambda:dynamodb.customers d
+ON s.customer_id = d.customer_id
+WHERE s.total_purchases > 10000</code></pre>
+
+  <div class="callout bestpractice">
+    <div class="callout-title"><span class="callout-key">&#9733;</span> Interview Focus</div>
+    <p>Serverless services are a common interview topic. Here are the questions you are most likely to encounter:</p>
+    <p><strong>"When would you choose Athena over Redshift?"</strong> Use Athena when: you need ad-hoc queries on S3 data without managing infrastructure; your query workload is intermittent (not constant); you want to explore data in the data lake before building a warehouse model. Use Redshift when: you need consistent sub-second query performance for BI dashboards; your query workload is high and sustained; you need features like materialized views, stored procedures, and fine-grained result caching; your data needs complex transformations (ELT with dbt) before serving.</p>
+    <p><strong>"Design a serverless ETL pipeline."</strong> Walk through: S3 raw landing zone, EventBridge rule triggers Lambda on new file arrival, Lambda validates and starts a Glue PySpark ETL job, Glue reads raw data, transforms, and writes partitioned Parquet to S3 Silver layer, Glue Crawler updates Data Catalog, Athena queries the Silver data. For the Gold layer, use a second Glue job that creates aggregates and loads to Redshift Serverless via COPY. MWAA orchestrates the daily schedule. Cost: mostly Glue DPU-hours ($0.44/DPU-hour) and Athena scan fees.</p>
+    <p><strong>"How do you handle data quality in a serverless architecture?"</strong> Embed quality checks at three points: (1) Lambda validation on file arrival (schema check, file size check), (2) Glue ETL transformation includes deduplication, null handling, and type casting, (3) post-load validation via Athena queries that check row counts, null percentages, and referential integrity before data is promoted to the Gold layer. Use Lake Formation to enforce that downstream consumers can only access Gold-layer tables that have passed quality gates. Alert via SNS when quality checks fail.</p>
+  </div>
+
+</div>
+
+<div class="qa-section">
+<h2>Questions and Answers</h2>
+
+<div class="qa-item">
+<p class="qa-question">When should I use Athena versus Redshift for data analytics?</p>
+<p class="qa-answer">Use Athena when you need ad-hoc, serverless SQL queries directly on S3 data without managing any infrastructure. Athena is ideal for: exploratory analysis on raw or semi-structured data, infrequent queries where the per-TB-scanned pricing ($5/TB) is cheaper than running a cluster 24/7, querying data in open formats (Parquet, ORC, JSON, CSV) stored in your data lake, and quick one-off analyses by analysts who do not need a persistent database. Use Redshift when you need: sub-second query latency on structured data, complex joins across large tables (Redshift's columnar storage and sort keys optimize this), concurrent users running dashboards with predictable query patterns, and workload management with priority queuing. Redshift Serverless ($0.375/RPU-hour) is a good middle ground — you get Redshift performance without managing clusters, with auto-scaling based on query load. A common architecture: use Athena for ad-hoc exploration on the Bronze/Silver layers in S3, and Redshift Serverless as the Gold layer serving BI dashboards. Use Redshift Spectrum to query S3 data from within Redshift for cases where you need to join Redshift tables with S3 data in a single query.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How do Glue ETL jobs work, and what are the key configuration choices?</p>
+<p class="qa-answer">AWS Glue ETL jobs run Apache Spark (PySpark or Scala) on a managed cluster that AWS provisions, runs, and tears down automatically. Key configuration choices: (1) Worker type — G.1X (1 vCPU, 4 GB memory, 64 GB disk) for light transforms, G.2X (2 vCPU, 8 GB memory, 128 GB disk) for moderate workloads, G.025X (0.25 vCPU, 4 GB memory) for streaming ETL jobs. (2) Number of workers — start with 10 and scale based on data volume. Auto Scaling is available: set --enable-auto-scaling true with min_capcity=2, max_capacity=100 and Glue adds/removes workers dynamically. (3) Glue version — use Glue 4.0 (Spark 3.3, Python 3.10) unless you have compatibility issues. (4) Job bookmarks — enable job bookmarks (--job-bookmark-option job-bookmark-enable) to track processed data so re-runs skip already-processed S3 objects, critical for incremental processing. (5) For streaming ETL, configure a streaming source (Kinesis or Kafka), a processing window (e.g., 100 seconds micro-batch), and a sink (S3, Glue Data Catalog table). (6) Use the Glue DynamicFrame API for jobs that need automatic schema handling, or convert to Spark DataFrame for more control. (7) Set job timeout (max 48 hours) and retries (max 3) in the job configuration. Cost: $0.44/DPU-hour for G.1X, so a 10-worker G.2X job running for 30 minutes costs approximately $4.40.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">When is serverless the right choice, and when should I use provisioned resources?</p>
+<p class="qa-answer">Serverless is the right choice when: workloads are intermittent or unpredictable (pay only when processing), you want to minimize operational overhead (no cluster management, patching, or capacity planning), your team is small and cannot maintain 24/7 infrastructure, you need rapid prototyping and experimentation, or you have bursty workloads with quiet periods. Specific serverless services for data engineering: Athena for SQL queries, Glue for ETL, Lambda for lightweight transforms, Step Functions for orchestration, Redshift Serverless for structured analytics. Use provisioned resources when: workloads are steady-state and high-utilization (a continuously running EMR cluster is cheaper than many short Glue jobs), you need fine-grained control over cluster configuration (custom Hadoop settings, specialized libraries, GPU instances), your job requires more than 48 hours (Glue max timeout), you need to co-locate data and compute for performance (Redshift RA3 nodes with managed storage, EMR with HDFS), or you have strict latency requirements that require warm resources. The break-even analysis: if your Glue ETL jobs run more than ~6-8 hours per day continuously, a persistent EMR cluster with Spot instances may be cheaper. For Redshift, if you query more than ~4 hours per day consistently, a provisioned RA3 cluster with Concurrency Scaling is likely more cost-effective than Serverless.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How can I use Lambda for data engineering tasks?</p>
+<p class="qa-answer">Lambda is suited for lightweight, event-driven data tasks that complete within 15 minutes (the maximum timeout). Common data engineering use cases: (1) S3 event triggers — a Lambda function fires when a new file lands in the S3 raw zone, validates the schema and file format, and triggers downstream Glue jobs via boto3 client.start_job_run. (2) Data validation — Lambda checks incoming JSON/CSV files for schema compliance, file size limits, and header presence before allowing them into the data lake. (3) API ingestion — Lambda makes HTTP calls to external APIs (with pagination and retry logic), transforms the JSON response, and writes to S3. (4) Data catalog updates — after a Glue job completes, Lambda runs a Glue Crawler to update the Data Catalog and sends an SNS notification. (5) Small data transforms — Lambda can process files up to a few hundred MB using streaming or chunked reading without loading the entire file into memory. Configuration tips: set memory to 1024 MB or higher (Lambda allocates CPU proportionally to memory), use Lambda layers for common dependencies (pandas, requests, boto3), use Provisioned Concurrency for latency-sensitive triggers (eliminates cold starts at ~$0.015/GB-hour), and use environment variables for configuration. Avoid using Lambda for: large file processing (use Glue), long-running tasks over 15 minutes (use ECS/Fargate or Glue), or tasks requiring more than 10 GB memory (use Glue or EMR).</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How does Kinesis work for real-time streaming data pipelines?</p>
+<p class="qa-answer">Amazon Kinesis Data Streams (KDS) ingests real-time data at up to 2 MB/second per shard (or 4 MB with enhanced fan-out) and stores it for 1-365 days for replay. Each shard supports 1,000 records/second write and 2 MB/second read (5 MB with enhanced fan-out). Key configuration: (1) Provisioned mode — you choose the number of shards based on throughput. Calculate: if you need 5,000 records/second, you need 5 shards. (2) On-demand mode — AWS auto-scales shards based on traffic, priced at $0.028/hour (~$20/month) plus per-GB ingestion and retrieval fees. Use on-demand for variable workloads. (3) Producers use the Kinesis Producer Library (KPL) for batching and compression, or the PutRecord/PutRecords API directly. (4) Consumers: Kinesis Client Library (KCL) 2.x for custom processing, Kinesis Data Firehose for delivery to S3/Redshift/OpenSearch, Glue Streaming ETL for Spark-based processing, or Lambda triggers (batch window up to 300 seconds, batch size up to 10,000 records). Architecture pattern: KDS >> Lambda (light transform) >> Firehose (batch and compress) >> S3 (Parquet) >> Glue Crawler >> Athena. Use enhanced fan-out ($0.018/GB) when you have multiple consumers reading the same stream to avoid the 2 MB per-shard shared read limit. For cross-Region streaming, use Kinesis Data Streams cross-Region replication.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">What is Lake Formation and how does it improve data lake security?</p>
+<p class="qa-answer">AWS Lake Formation is a service that simplifies setting up and securing a data lake. It provides fine-grained access control that goes beyond IAM policies: (1) Column-level permissions — grant SELECT on specific columns only (e.g., allow analysts to see customer_id and total_spend but mask PII columns like email and SSN). (2) Row-level security — use filter expressions to restrict rows (e.g., only allow a team to see rows where region='US'). (3) Cell-level masking — replace sensitive values with dynamic masks (e.g., show only the last 4 digits of SSN). Lake Formation works by controlling access to Glue Data Catalog tables and databases. Instead of granting IAM permissions on S3 directly, you grant Lake Formation permissions (SELECT, INSERT, ALTER, DROP) on catalog resources. This centralizes data access management in one place. To set up: (1) Register S3 locations with Lake Formation. (2) Create Glue databases and tables (or use Crawlers). (3) Grant permissions using Lake Formation GRANT statements or the console. (4) IAM roles assume the Lake Formation permissions when querying via Athena, Redshift Spectrum, or Glue. Production tip: revoke the default IAMAllowedPrincipals super-user permission from the "Database" database in Lake Formation immediately after enabling it, otherwise all IAM users bypass Lake Formation controls. Use Lake Formation with EMR (6.x+) for fine-grained access at the Spark application level — different teams running on the same EMR cluster can only see the tables and columns they are authorized for.</p>
+</div>
+
+<div class="qa-item">
+<p class="qa-question">How can I optimize costs in a serverless data architecture?</p>
+<p class="qa-answer">Serverless costs can escalate unexpectedly without deliberate optimization: (1) Athena — convert data to columnar Parquet with partitioning and compression to reduce scanned bytes. A 1 TB CSV scanned at $5 becomes a 100 GB Parquet scan at $0.50. Use partition projection in Glue Catalog for faster partition pruning. (2) Glue ETL — use Auto Scaling to pay only for workers you use. Use job bookmarks to avoid reprocessing. Choose G.1X workers when G.2X is not needed. Combine small jobs into a single job with multiple outputs. (3) Lambda — right-size memory (higher memory = more CPU = faster execution, often cheaper despite higher per-ms cost). Use Provisioned Concurrency only for latency-critical paths. Keep cold-start dependencies minimal by using Lambda Layers. (4) Redshift Serverless — set max RPU to cap costs. Use the base capacity wisely (8-128 RPUs). Pause the workgroup during off-hours if supported by your usage pattern. (5) Kinesis — use On-Demand mode only if traffic is truly variable; for steady-state streams, Provisioned mode is cheaper. Reduce data retention to the minimum needed (default 1 day, not 7). Compress data before sending to reduce ingestion costs. (6) S3 — use S3 Intelligent-Tiering for data that transitions from frequent to infrequent access. Use S3 Glacier Deep Archive ($0.00099/GB/month) for data retained for compliance. (7) Set AWS Budgets and Cost Anomaly Detection to catch unexpected spend spikes within 24 hours.</p>
+</div>
+</div>
+
+<div class="resources-section">
+  <h2>Top 10 Resources</h2>
+  <div class="resources-grid">
+    <a href="https://docs.aws.amazon.com/athena/" target="_blank" class="resource-card">
+      <div class="resource-card-number">1</div>
+      <div class="resource-card-title">Amazon Athena Documentation</div>
+      <div class="resource-card-desc">Complete reference for SQL queries, data formats, federated queries, and workgroups</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/glue/" target="_blank" class="resource-card">
+      <div class="resource-card-number">2</div>
+      <div class="resource-card-title">AWS Glue Documentation</div>
+      <div class="resource-card-desc">ETL jobs, crawlers, Data Catalog, streaming ETL, and DataBrew</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/redshift/" target="_blank" class="resource-card">
+      <div class="resource-card-number">3</div>
+      <div class="resource-card-title">Amazon Redshift Documentation</div>
+      <div class="resource-card-desc">Data warehouse setup, performance tuning, Spectrum, and Serverless</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/lambda/" target="_blank" class="resource-card">
+      <div class="resource-card-number">4</div>
+      <div class="resource-card-title">AWS Lambda Documentation</div>
+      <div class="resource-card-desc">Function configuration, runtimes, triggers, and best practices</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/kinesis/" target="_blank" class="resource-card">
+      <div class="resource-card-number">5</div>
+      <div class="resource-card-title">Amazon Kinesis Documentation</div>
+      <div class="resource-card-desc">Data Streams, Firehose, and Analytics for real-time data processing</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/lake-formation/" target="_blank" class="resource-card">
+      <div class="resource-card-number">6</div>
+      <div class="resource-card-title">AWS Lake Formation</div>
+      <div class="resource-card-desc">Fine-grained access control, column-level security, and data lake governance</div>
+    </a>
+    <a href="https://aws.amazon.com/blogs/compute/tag/serverless/" target="_blank" class="resource-card">
+      <div class="resource-card-number">7</div>
+      <div class="resource-card-title">Serverless Data Processing on AWS</div>
+      <div class="resource-card-desc">AWS blog series on serverless architectures for data workloads</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/athena/latest/ug/best-practices.html" target="_blank" class="resource-card">
+      <div class="resource-card-number">8</div>
+      <div class="resource-card-title">Athena Best Practices</div>
+      <div class="resource-card-desc">Optimization tips for partitioning, columnar formats, and cost reduction</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/redshift/latest/dg/best-practices.html" target="_blank" class="resource-card">
+      <div class="resource-card-number">9</div>
+      <div class="resource-card-title">Redshift Best Practices</div>
+      <div class="resource-card-desc">Table design, sort keys, distribution, and query optimization</div>
+    </a>
+    <a href="https://docs.aws.amazon.com/glue/latest/ug/glue-studio.html" target="_blank" class="resource-card">
+      <div class="resource-card-number">10</div>
+      <div class="resource-card-title">AWS Glue Studio</div>
+      <div class="resource-card-desc">Visual ETL job builder with drag-and-drop transformation nodes</div>
+    </a>
+  </div>
+</div>
+
+<div class="chapter-nav">
+  <a href="ch07-pipeline-orchestration.html" class="chapter-nav-link prev">
+    <div class="chapter-nav-direction">Previous</div>
+    <div class="chapter-nav-title">Pipeline Orchestration</div>
+  </a>
+  <a href="ch09-infrastructure-as-code.html" class="chapter-nav-link next">
+    <div class="chapter-nav-direction">Next</div>
+    <div class="chapter-nav-title">Infrastructure as Code</div>
+  </a>
+</div>
+
+</div>
+</main>
+  <!-- Mobile: back to top -->
+  <button class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <!-- Mobile: bottom navigation -->
+  <div class="mobile-bottom-nav">
+    <a href="ch07-pipeline-orchestration.html" class="mobile-nav-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+      Previous
+    </a>
+    <button class="mobile-nav-center" onclick="document.querySelector('.sidebar').classList.toggle('open');document.querySelector('.sidebar-overlay').classList.toggle('visible');">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      Chapters
+    </button>
+    <a href="ch09-infrastructure-as-code.html" class="mobile-nav-btn">
+      Next
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </a>
+  </div>
+
+<script src="../js/navigation.js"></script>
+</body>
+</html>
